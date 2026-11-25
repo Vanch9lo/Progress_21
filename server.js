@@ -40,12 +40,18 @@ async function initDatabase() {
       balance INTEGER DEFAULT 0,
       class TEXT,
       subject TEXT,
+      teacher_classes TEXT,
       profile_color TEXT DEFAULT '#667eea',
       profile_badges TEXT DEFAULT '[]',
       title TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  
+  // Add teacher_classes column if it doesn't exist
+  db.run(`ALTER TABLE users ADD COLUMN teacher_classes TEXT`, (err) => {
+    // Ignore error if column already exists
+  });
   
   db.run(`
     CREATE TABLE IF NOT EXISTS transactions (
@@ -264,14 +270,15 @@ app.post('/api/login', (req, res) => {
       id: user.id,
       username: user.username,
       role: user.role,
-      balance: user.balance
+      balance: user.balance,
+      subject: user.subject
     }
   });
 });
 
 // Register (только для учителей и модераторов через owner/moderator)
 app.post('/api/register', auth, checkRole('owner', 'moderator'), (req, res) => {
-  const { username, password, role, class: userClass, subject } = req.body;
+  const { username, password, role, class: userClass, subject, teacherClass } = req.body;
   
   if (!['student', 'teacher', 'moderator'].includes(role)) {
     return res.status(400).json({ error: 'Недопустимая роль' });
@@ -285,10 +292,10 @@ app.post('/api/register', auth, checkRole('owner', 'moderator'), (req, res) => {
   const hashedPassword = bcrypt.hashSync(password, 10);
   
   try {
-    const result = dbRun('INSERT INTO users (username, password, role, balance, class, subject) VALUES (?, ?, ?, ?, ?, ?)',
-      [username, hashedPassword, role, 0, userClass || null, subject || null]
+    const result = dbRun('INSERT INTO users (username, password, role, balance, class, subject, teacher_classes) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      [username, hashedPassword, role, 0, userClass || null, subject || null, teacherClass || null]
     );
-    res.json({ id: result.lastInsertRowid, username, role, balance: 0, class: userClass || null, subject: subject || null });
+    res.json({ id: result.lastInsertRowid, username, role, balance: 0, class: userClass || null, subject: subject || null, teacher_classes: teacherClass || null });
   } catch (err) {
     res.status(400).json({ error: 'Пользователь уже существует' });
   }

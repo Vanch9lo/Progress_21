@@ -1469,24 +1469,30 @@
         
         <div class="stats-grid" id="stats"></div>
 
-        <div class="card">
-          <h3>📋 Запросы по моему предмету</h3>
-          <p style="color: #666; margin-bottom: 15px;">Запросы на переписывание работы по предмету "${currentUser.subject || 'Не указан'}"</p>
-          <table id="teacher-requests-table">
-            <thead>
-              <tr>
-                <th>Ученик</th>
-                <th>Класс</th>
-                <th>Тип</th>
-                <th>Стоимость</th>
-                <th>Дата</th>
-                <th>Действия</th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
+        <div class="nav">
+          <button class="btn btn-success" onclick="showTeacherRequests()">📋 Заявки учеников</button>
+          <button class="btn" onclick="showTeacherAward()">➕ Начислить баллы</button>
         </div>
-        
+
+        <div id="teacher-content"></div>
+      `;
+    }
+
+    function showTeacherRequests() {
+      const content = document.getElementById('teacher-content');
+      content.innerHTML = `
+        <div class="card">
+          <h3>📋 Заявки на переписывание работы</h3>
+          <p style="color: #666; margin-bottom: 15px;">Предмет: "${currentUser.subject || 'Не указан'}"</p>
+          <div id="teacher-requests-list">Загрузка...</div>
+        </div>
+      `;
+      loadTeacherRequests();
+    }
+
+    function showTeacherAward() {
+      const content = document.getElementById('teacher-content');
+      content.innerHTML = `
         <div class="card">
           <h3>➕ Начислить баллы ученику</h3>
           <p style="color: #e74c3c; margin-bottom: 15px; font-size: 14px;">⚠️ Лимит: максимум 20 баллов в день на ученика</p>
@@ -1518,41 +1524,58 @@
         <div class="card">
           <h3>ℹ️ Ваш ID</h3>
           <p style="font-size: 24px; font-weight: bold; color: #667eea;">${currentUser.id}</p>
-          <p style="color: #666; font-size: 14px;">Поделитесь ID с учениками для добавления в друзья</p>
+          <p style="color: #666; font-size: 14px;">Поделитесь ID с учениками</p>
         </div>
       `;
     }
 
-    async function loadStudents() {
+    async function loadTeacherRequests() {
+      const listDiv = document.getElementById('teacher-requests-list');
+      
+      if (!currentUser.subject) {
+        listDiv.innerHTML = '<p style="color: #dc3545;">У вас не указан предмет. Обратитесь к администратору.</p>';
+        return;
+      }
+      
       try {
-        // Load teacher's subject requests
-        if (currentUser.subject) {
-          try {
-            const reqRes = await fetch('/api/teacher/my-requests', {
-              headers: { 'Authorization': `Bearer ${token}` }
-            });
-            const requests = await reqRes.json();
-            
-            const reqBody = document.querySelector('#teacher-requests-table tbody');
-            reqBody.innerHTML = requests.map(r => `
-              <tr>
-                <td>${r.student_name}</td>
-                <td>${r.student_class || '-'}</td>
-                <td>${r.type === 'immunity' ? '📝 Переписать работу' : '🎵 Песня на перемене'}</td>
-                <td>${r.cost}</td>
-                <td>${new Date(r.created_at).toLocaleString('ru')}</td>
-                <td>
-                  <button class="btn-small btn-success" onclick="teacherProcessRequest(${r.id}, 'approved')">✓</button>
-                  <button class="btn-small btn-danger" onclick="teacherProcessRequest(${r.id}, 'rejected')">✗</button>
-                </td>
-              </tr>
-            `).join('') || '<tr><td colspan="6">Нет запросов по вашему предмету</td></tr>';
-          } catch (err) {
-            console.error('Error loading teacher requests:', err);
-          }
+        const res = await fetch('/api/teacher/my-requests', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const requests = await res.json();
+        
+        if (requests.length === 0) {
+          listDiv.innerHTML = '<p style="color: #666; text-align: center; padding: 20px;">Нет заявок по вашему предмету</p>';
+          return;
         }
         
-        // Load stats
+        listDiv.innerHTML = requests.map(r => `
+          <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; margin-bottom: 10px; border-left: 4px solid #667eea;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <div>
+                <div style="font-size: 16px; font-weight: bold;">${r.student_name}</div>
+                <div style="color: #666; font-size: 14px; margin-top: 5px;">
+                  Класс: ${r.student_class || 'Не указан'} | Баллы: ${r.cost}
+                </div>
+                <div style="color: #666; font-size: 12px; margin-top: 5px;">
+                  ${new Date(r.created_at).toLocaleString('ru')}
+                </div>
+              </div>
+              <div style="display: flex; gap: 10px;">
+                <button class="btn-small btn-success" onclick="teacherProcessRequest(${r.id}, 'approved')">✓ Одобрить</button>
+                <button class="btn-small btn-danger" onclick="teacherProcessRequest(${r.id}, 'rejected')">✗ Отклонить</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Error loading teacher requests:', err);
+        listDiv.innerHTML = '<p style="color: #dc3545;">Ошибка загрузки заявок</p>';
+      }
+    }
+
+    async function loadStudents() {
+      // Load stats
+      try {
         const statsRes = await fetch('/api/stats', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -1571,6 +1594,9 @@
       } catch (err) {
         console.error(err);
       }
+      
+      // Show teacher requests by default
+      showTeacherRequests();
     }
 
     async function searchStudentsForTeacher() {
@@ -1788,10 +1814,13 @@
             <div class="card">
               <h3>➕ Начислить баллы пользователю</h3>
               <div class="form-group">
-                <label>Выберите пользователя</label>
-                <select id="target-user-select">
-                  <option value="">Загрузка...</option>
-                </select>
+                <label>Поиск пользователя (ID или имя)</label>
+                <input type="text" id="mod-user-search" placeholder="Введите ID или имя пользователя..." oninput="searchUsersForMod()">
+              </div>
+              <div id="mod-user-results" style="max-height: 200px; overflow-y: auto; margin-bottom: 15px;"></div>
+              <div class="form-group">
+                <label>Выбранный пользователь: <span id="selected-mod-user-name" style="color: #667eea; font-weight: bold;">Не выбран</span></label>
+                <input type="hidden" id="selected-mod-user-id" value="">
               </div>
               <div class="form-group">
                 <label>Количество баллов</label>
@@ -1804,7 +1833,6 @@
               <button class="btn btn-success" onclick="addPointsToUser()">Начислить</button>
             </div>
           `;
-          loadAllUsersForSelect();
           break;
           
         case 'bulk-import':
@@ -1829,12 +1857,7 @@
               
               <div class="form-group">
                 <label>Список (каждый с новой строки):</label>
-                <textarea id="bulk-list" style="width: 100%; height: 200px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace;" placeholder="Формат для учеников:&#10;Имя:Класс&#10;Или просто имя (класс возьмётся из поля выше)&#10;&#10;Пример:&#10;Иван Петров:9А&#10;Мария Сидорова:9Б&#10;Алексей Иванов&#10;&#10;Формат для учителей:&#10;Имя:Предмет&#10;&#10;Пример:&#10;Елена Ивановна:Математика&#10;Петр Сергеевич:Физика"></textarea>
-              </div>
-              
-              <div class="form-group">
-                <label>Пароль по умолчанию (для всех):</label>
-                <input type="text" id="bulk-password" placeholder="Например: school123" value="school123">
+                <textarea id="bulk-list" style="width: 100%; height: 200px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace;" placeholder="Формат для учеников:&#10;Имя:Класс&#10;Или просто имя (класс возьмётся из поля выше)&#10;&#10;Пример:&#10;Иван Петров:9А&#10;Мария Сидорова:9Б&#10;Алексей Иванов&#10;&#10;Формат для учителей:&#10;Имя:Предмет:Классы&#10;&#10;Пример:&#10;Елена Ивановна:Математика:9А,9Б,10А&#10;Петр Сергеевич:Физика:9В,10Б&#10;&#10;Пароли генерируются автоматически!"></textarea>
               </div>
               
               <button class="btn btn-success" onclick="bulkImportUsers()">📥 Импортировать</button>
@@ -1910,6 +1933,10 @@
                   <option value="ИЗО">ИЗО</option>
                   <option value="Технология">Технология</option>
                 </select>
+              </div>
+              <div class="form-group hidden" id="teacher-class-field">
+                <label>Классы (для учителя, через запятую)</label>
+                <input type="text" id="new-teacher-class" placeholder="Например: 9А, 9Б, 10А">
               </div>
               <button class="btn btn-success" onclick="registerUser()">Создать</button>
             </div>
@@ -2085,27 +2112,64 @@
     }
 
     async function loadAllUsersForSelect() {
+      // Deprecated - using search instead
+    }
+
+    async function searchUsersForMod() {
+      const query = document.getElementById('mod-user-search').value.trim();
+      const resultsDiv = document.getElementById('mod-user-results');
+      
+      if (query.length < 1) {
+        resultsDiv.innerHTML = '';
+        return;
+      }
+      
       try {
         const res = await fetch('/api/moderator/users', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const users = await res.json();
         
-        const select = document.getElementById('target-user-select');
-        select.innerHTML = '<option value="">Выберите пользователя</option>' + 
-          users.map(u => `<option value="${u.id}">${u.username} (${getRoleName(u.role)}) ${u.class ? `- ${u.class}` : ''} - ${u.balance} баллов</option>`).join('');
+        // Filter by ID or name
+        const filtered = users.filter(u => 
+          u.id.toString() === query || 
+          u.username.toLowerCase().includes(query.toLowerCase())
+        );
+        
+        if (filtered.length === 0) {
+          resultsDiv.innerHTML = '<p style="color: #666; text-align: center; padding: 10px;">Пользователи не найдены</p>';
+        } else {
+          resultsDiv.innerHTML = filtered.slice(0, 10).map(u => `
+            <div style="background: #f8f9fa; padding: 12px; margin-bottom: 8px; border-radius: 8px; cursor: pointer; transition: all 0.2s; border: 2px solid transparent;" 
+                 onmouseover="this.style.background='#e9ecef'; this.style.borderColor='#667eea';" 
+                 onmouseout="this.style.background='#f8f9fa'; this.style.borderColor='transparent';"
+                 onclick="selectUserForPoints(${u.id}, '${u.username}', '${u.role}', '${u.class || ''}', ${u.balance})">
+              <div style="font-size: 16px; font-weight: bold; color: #333;">${u.username} <span style="font-size: 12px; color: #667eea;">(ID: ${u.id})</span></div>
+              <div style="color: #666; font-size: 13px; margin-top: 4px;">
+                ${getRoleName(u.role)} ${u.class ? `| Класс: ${u.class}` : ''} | ${u.balance} баллов
+              </div>
+            </div>
+          `).join('');
+        }
       } catch (err) {
-        console.error(err);
+        resultsDiv.innerHTML = '<p style="color: #dc3545; text-align: center; padding: 10px;">Ошибка поиска</p>';
       }
     }
 
+    function selectUserForPoints(id, username, role, userClass, balance) {
+      document.getElementById('selected-mod-user-id').value = id;
+      document.getElementById('selected-mod-user-name').textContent = `${username} (${getRoleName(role)}) ${userClass ? `- ${userClass}` : ''} - ${balance} баллов`;
+      document.getElementById('mod-user-search').value = '';
+      document.getElementById('mod-user-results').innerHTML = '';
+    }
+
     async function addPointsToUser() {
-      const userId = document.getElementById('target-user-select').value;
+      const userId = document.getElementById('selected-mod-user-id').value;
       const amount = document.getElementById('points-amount').value;
       const reason = document.getElementById('points-reason').value;
       
       if (!userId || !amount) {
-        alert('Заполните все поля');
+        alert('Выберите пользователя и укажите количество баллов');
         return;
       }
       
@@ -2122,10 +2186,10 @@
         
         if (res.ok) {
           alert(data.message);
-          document.getElementById('target-user-select').value = '';
+          document.getElementById('selected-mod-user-id').value = '';
+          document.getElementById('selected-mod-user-name').textContent = 'Не выбран';
           document.getElementById('points-amount').value = '';
           document.getElementById('points-reason').value = '';
-          loadAllUsersForSelect();
         } else {
           alert(data.error);
         }
@@ -2174,16 +2238,20 @@
       const role = document.getElementById('new-role').value;
       const classField = document.getElementById('class-field');
       const subjectField = document.getElementById('subject-field');
+      const teacherClassField = document.getElementById('teacher-class-field');
       
       if (role === 'student') {
         classField.classList.remove('hidden');
         subjectField.classList.add('hidden');
+        teacherClassField.classList.add('hidden');
       } else if (role === 'teacher') {
         classField.classList.add('hidden');
         subjectField.classList.remove('hidden');
+        teacherClassField.classList.remove('hidden');
       } else {
         classField.classList.add('hidden');
         subjectField.classList.add('hidden');
+        teacherClassField.classList.add('hidden');
       }
     }
 
@@ -2193,6 +2261,7 @@
       const role = document.getElementById('new-role').value;
       const userClass = document.getElementById('new-class').value;
       const subject = document.getElementById('new-subject').value;
+      const teacherClass = document.getElementById('new-teacher-class').value;
       
       if (!username || !password) {
         alert('Заполните все обязательные поля');
@@ -2211,7 +2280,7 @@
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
           },
-          body: JSON.stringify({ username, password, role, class: userClass, subject })
+          body: JSON.stringify({ username, password, role, class: userClass, subject, teacherClass })
         });
         const data = await res.json();
         
@@ -2221,12 +2290,15 @@
           document.getElementById('new-password').value = '';
           document.getElementById('new-class').value = '';
           document.getElementById('new-subject').value = '';
+          document.getElementById('new-teacher-class').value = '';
           loadUsers();
         } else {
           alert(data.error);
         }
       } catch (err) {
         alert('Ошибка при создании пользователя');
+      }
+    }
       }
     }
 
@@ -2322,20 +2394,23 @@
       setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
+    function generatePassword() {
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+      let password = '';
+      for (let i = 0; i < 8; i++) {
+        password += chars.charAt(Math.floor(Math.random() * chars.length));
+      }
+      return password;
+    }
+
     async function bulkImportUsers() {
       const type = document.getElementById('bulk-type').value;
       const list = document.getElementById('bulk-list').value.trim();
-      const defaultPassword = document.getElementById('bulk-password').value;
       const defaultClass = document.getElementById('bulk-default-class').value;
       const resultDiv = document.getElementById('bulk-result');
       
       if (!list) {
         alert('Введите список пользователей');
-        return;
-      }
-      
-      if (!defaultPassword) {
-        alert('Укажите пароль по умолчанию');
         return;
       }
       
@@ -2346,26 +2421,34 @@
         return;
       }
       
-      if (!confirm(`Создать ${lines.length} пользователей?`)) return;
+      if (!confirm(`Создать ${lines.length} пользователей?\nКаждый получит уникальный пароль.`)) return;
       
       resultDiv.innerHTML = '<p style="color: #667eea;">⏳ Импорт...</p>';
       
       let created = 0;
       let errors = [];
+      let createdUsers = [];
       
       for (const line of lines) {
         const parts = line.split(':').map(p => p.trim());
-        let username, extraData;
+        let username, extraData, extraData2;
         
-        if (parts.length >= 2) {
+        if (parts.length >= 3) {
           username = parts[0];
           extraData = parts[1];
+          extraData2 = parts[2];
+        } else if (parts.length >= 2) {
+          username = parts[0];
+          extraData = parts[1];
+          extraData2 = '';
         } else {
           username = line;
           extraData = '';
+          extraData2 = '';
         }
         
-        let role, userClass, subject;
+        let role, userClass, subject, teacherClass;
+        const password = generatePassword();
         
         if (type === 'students') {
           role = 'student';
@@ -2373,6 +2456,7 @@
         } else if (type === 'teachers') {
           role = 'teacher';
           subject = extraData;
+          teacherClass = extraData2;
         } else {
           role = 'moderator';
         }
@@ -2386,15 +2470,17 @@
             },
             body: JSON.stringify({ 
               username, 
-              password: defaultPassword, 
+              password, 
               role, 
               class: userClass, 
-              subject 
+              subject,
+              teacherClass
             })
           });
           
           if (res.ok) {
             created++;
+            createdUsers.push(`${username} | ${type === 'teachers' ? subject : ''}${teacherClass ? ` (${teacherClass})` : ''} | Пароль: ${password}`);
           } else {
             const data = await res.json();
             errors.push(`${username}: ${data.error}`);
@@ -2406,6 +2492,11 @@
       
       let html = `<div style="background: ${errors.length === 0 ? '#d4edda' : '#fff3cd'}; padding: 15px; border-radius: 10px;">`;
       html += `<p><strong>✅ Создано:</strong> ${created} из ${lines.length}</p>`;
+      
+      if (createdUsers.length > 0) {
+        html += `<p style="margin-top: 10px;"><strong>📋 Созданные пользователи:</strong></p>`;
+        html += `<textarea style="width: 100%; height: 150px; padding: 10px; border: 1px solid #ccc; border-radius: 5px; font-family: monospace; font-size: 12px;" readonly>${createdUsers.join('\n')}</textarea>`;
+      }
       
       if (errors.length > 0) {
         html += `<p style="color: #856404; margin-top: 10px;"><strong>⚠️ Ошибки:</strong></p>`;
