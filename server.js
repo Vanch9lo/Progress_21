@@ -71,13 +71,22 @@ async function initDatabase() {
       subject TEXT,
       media_url TEXT,
       media_type TEXT CHECK(media_type IN ('video', 'audio')),
+      teacher_id INTEGER,
       processed_by INTEGER,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       processed_at DATETIME,
       FOREIGN KEY (student_id) REFERENCES users(id),
+      FOREIGN KEY (teacher_id) REFERENCES users(id),
       FOREIGN KEY (processed_by) REFERENCES users(id)
     )
   `);
+  
+  // Add teacher_id column if it doesn't exist
+  try {
+    db.run('ALTER TABLE requests ADD COLUMN teacher_id INTEGER REFERENCES users(id)');
+  } catch (e) {
+    // Column already exists
+  }
   
   db.run(`
     CREATE TABLE IF NOT EXISTS grade_awards (
@@ -455,14 +464,18 @@ app.post('/api/student/immunity', auth, checkRole('student'), (req, res) => {
   // Deduct points
   dbRun('UPDATE users SET balance = balance - ? WHERE id = ?', [cost, req.user.id]);
   
-  // Create request for moderators
-  const result = dbRun('INSERT INTO requests (student_id, type, cost, subject) VALUES (?, ?, ?, ?)',
-    [req.user.id, 'immunity', cost, subject]
+  // Find teacher with this subject
+  const teacher = dbGet('SELECT id FROM users WHERE role = ? AND subject = ?', ['teacher', subject]);
+  
+  // Create request - if teacher exists with this subject, assign to them, otherwise to moderators
+  const result = dbRun('INSERT INTO requests (student_id, type, cost, subject, teacher_id) VALUES (?, ?, ?, ?, ?)',
+    [req.user.id, 'immunity', cost, subject, teacher ? teacher.id : null]
   );
   
+  const recipient = teacher ? 'учителю' : 'модераторам';
   res.json({ 
     success: true, 
-    message: `Запрос на переписывание работы по предмету "${subject}" отправлен модераторам`,
+    message: `Запрос на переписывание работы по предмету "${subject}" отправлен ${recipient}`,
     requestId: result.lastInsertRowid
   });
 });
@@ -543,18 +556,43 @@ app.get('/api/student/balance', auth, checkRole('student'), (req, res) => {
   });
 });
 
+// Get teacher's pending requests (requests for their subject)
+app.get('/api/teacher/my-requests', auth, checkRole('teacher'), (req, res) => {
+  if (!req.user.subject) {
+    return res.json([]);
+  }
+  
+  const requests = dbAll(`
+    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.created_at, 
+           u.username as student_name, u.class as student_class
+    FROM requests r 
+    JOIN users u ON r.student_id = u.id
+    WHERE r.status = 'pending' AND r.subject = ? AND r.type = 'immunity'
+    ORDER BY r.created_at DESC
+  `, [req.user.subject]);
+  
+  res.json(requests);
+});
+
 // ============ MODERATOR ROUTES ============
 
-// Get all pending requests
+// Get all pending requests (moderators see requests without assigned teacher OR all if owner)
 app.get('/api/moderator/requests', auth, checkRole('moderator', 'owner'), (req, res) => {
-  const requests = dbAll(`
-    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.processed_by, r.created_at, r.processed_at, u.username as student_name, u.class as student_class
+  let query = `
+    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.teacher_id, r.processed_by, r.created_at, r.processed_at, u.username as student_name, u.class as student_class
     FROM requests r 
     JOIN users u ON r.student_id = u.id
     WHERE r.status = 'pending'
-    ORDER BY r.created_at DESC
-  `);
+  `;
   
+  // Moderators only see requests without a teacher assigned (or bell requests)
+  if (req.user.role === 'moderator') {
+    query += ` AND (r.teacher_id IS NULL OR r.type = 'bell')`;
+  }
+  
+  query += ` ORDER BY r.created_at DESC`;
+  
+  const requests = dbAll(query);
   res.json(requests);
 });
 

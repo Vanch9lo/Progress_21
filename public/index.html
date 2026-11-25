@@ -1471,7 +1471,7 @@
 
         <div class="card">
           <h3>📋 Запросы по моему предмету</h3>
-          <p style="color: #666; margin-bottom: 15px;">Запросы на иммунитет от двойки по предмету "${currentUser.subject || 'Не указан'}"</p>
+          <p style="color: #666; margin-bottom: 15px;">Запросы на переписывание работы по предмету "${currentUser.subject || 'Не указан'}"</p>
           <table id="teacher-requests-table">
             <thead>
               <tr>
@@ -1683,6 +1683,7 @@
           <button class="btn" onclick="showSection('requests')">📋 Запросы</button>
           <button class="btn" onclick="showSection('users')">👥 Пользователи</button>
           <button class="btn" onclick="showSection('add-points')">➕ Начислить баллы</button>
+          <button class="btn" onclick="showSection('bulk-import')">📥 Массовый импорт</button>
           <button class="btn btn-secondary" onclick="showSection('stats')">📊 Статистика</button>
           ${currentUser.role === 'owner' ? '<button class="btn btn-success" onclick="showSection(\'register\')">➕ Создать пользователя</button>' : ''}
         </div>
@@ -1806,6 +1807,59 @@
           loadAllUsersForSelect();
           break;
           
+        case 'bulk-import':
+          content.innerHTML = `
+            <div class="card">
+              <h3>📥 Массовый импорт пользователей</h3>
+              <p style="color: #666; margin-bottom: 20px;">Быстрое добавление нескольких пользователей сразу</p>
+              
+              <div class="form-group">
+                <label>Тип пользователей:</label>
+                <select id="bulk-type" onchange="updateBulkForm()">
+                  <option value="students">👥 Ученики</option>
+                  <option value="teachers">👨‍🏫 Учителя</option>
+                  <option value="moderators">🛡️ Модераторы</option>
+                </select>
+              </div>
+              
+              <div id="bulk-class-field" class="form-group">
+                <label>Класс для всех учеников (необязательно, можно указать для каждого отдельно):</label>
+                <input type="text" id="bulk-default-class" placeholder="Например: 9А">
+              </div>
+              
+              <div class="form-group">
+                <label>Список (каждый с новой строки):</label>
+                <textarea id="bulk-list" style="width: 100%; height: 200px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace;" placeholder="Формат для учеников:&#10;Имя:Класс&#10;Или просто имя (класс возьмётся из поля выше)&#10;&#10;Пример:&#10;Иван Петров:9А&#10;Мария Сидорова:9Б&#10;Алексей Иванов&#10;&#10;Формат для учителей:&#10;Имя:Предмет&#10;&#10;Пример:&#10;Елена Ивановна:Математика&#10;Петр Сергеевич:Физика"></textarea>
+              </div>
+              
+              <div class="form-group">
+                <label>Пароль по умолчанию (для всех):</label>
+                <input type="text" id="bulk-password" placeholder="Например: school123" value="school123">
+              </div>
+              
+              <button class="btn btn-success" onclick="bulkImportUsers()">📥 Импортировать</button>
+              <div id="bulk-result" style="margin-top: 20px;"></div>
+            </div>
+            
+            <div class="card">
+              <h3>📋 Экспорт пользователей</h3>
+              <p style="color: #666; margin-bottom: 15px;">Скопируйте список существующих пользователей</p>
+              
+              <div class="form-group">
+                <label>Тип:</label>
+                <select id="export-type">
+                  <option value="students">👥 Ученики</option>
+                  <option value="teachers">👨‍🏫 Учителя</option>
+                  <option value="moderators">🛡️ Модераторы</option>
+                </select>
+              </div>
+              
+              <button class="btn" onclick="exportUsers()">📋 Экспортировать</button>
+              <textarea id="export-result" style="width: 100%; height: 200px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace; margin-top: 10px;" placeholder="Здесь появится список..." readonly></textarea>
+            </div>
+          `;
+          break;
+          
         case 'stats':
           content.innerHTML = `<div id="stats-content"></div>`;
           loadStats();
@@ -1861,6 +1915,17 @@
             </div>
           `;
           break;
+      }
+    }
+
+    function updateBulkForm() {
+      const type = document.getElementById('bulk-type').value;
+      const classField = document.getElementById('bulk-class-field');
+      
+      if (type === 'students') {
+        classField.classList.remove('hidden');
+      } else {
+        classField.classList.add('hidden');
       }
     }
 
@@ -2255,6 +2320,140 @@
       el.textContent = message;
       el.classList.remove('hidden');
       setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    async function bulkImportUsers() {
+      const type = document.getElementById('bulk-type').value;
+      const list = document.getElementById('bulk-list').value.trim();
+      const defaultPassword = document.getElementById('bulk-password').value;
+      const defaultClass = document.getElementById('bulk-default-class').value;
+      const resultDiv = document.getElementById('bulk-result');
+      
+      if (!list) {
+        alert('Введите список пользователей');
+        return;
+      }
+      
+      if (!defaultPassword) {
+        alert('Укажите пароль по умолчанию');
+        return;
+      }
+      
+      const lines = list.split('\n').map(l => l.trim()).filter(l => l);
+      
+      if (lines.length === 0) {
+        alert('Список пуст');
+        return;
+      }
+      
+      if (!confirm(`Создать ${lines.length} пользователей?`)) return;
+      
+      resultDiv.innerHTML = '<p style="color: #667eea;">⏳ Импорт...</p>';
+      
+      let created = 0;
+      let errors = [];
+      
+      for (const line of lines) {
+        const parts = line.split(':').map(p => p.trim());
+        let username, extraData;
+        
+        if (parts.length >= 2) {
+          username = parts[0];
+          extraData = parts[1];
+        } else {
+          username = line;
+          extraData = '';
+        }
+        
+        let role, userClass, subject;
+        
+        if (type === 'students') {
+          role = 'student';
+          userClass = extraData || defaultClass;
+        } else if (type === 'teachers') {
+          role = 'teacher';
+          subject = extraData;
+        } else {
+          role = 'moderator';
+        }
+        
+        try {
+          const res = await fetch('/api/register', {
+            method: 'POST',
+            headers: { 
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ 
+              username, 
+              password: defaultPassword, 
+              role, 
+              class: userClass, 
+              subject 
+            })
+          });
+          
+          if (res.ok) {
+            created++;
+          } else {
+            const data = await res.json();
+            errors.push(`${username}: ${data.error}`);
+          }
+        } catch (err) {
+          errors.push(`${username}: Ошибка соединения`);
+        }
+      }
+      
+      let html = `<div style="background: ${errors.length === 0 ? '#d4edda' : '#fff3cd'}; padding: 15px; border-radius: 10px;">`;
+      html += `<p><strong>✅ Создано:</strong> ${created} из ${lines.length}</p>`;
+      
+      if (errors.length > 0) {
+        html += `<p style="color: #856404; margin-top: 10px;"><strong>⚠️ Ошибки:</strong></p>`;
+        html += `<ul style="color: #856404; margin: 5px 0 0 20px;">${errors.map(e => `<li>${e}</li>`).join('')}</ul>`;
+      }
+      
+      html += '</div>';
+      resultDiv.innerHTML = html;
+      
+      // Clear form on success
+      if (created > 0) {
+        document.getElementById('bulk-list').value = '';
+      }
+    }
+
+    async function exportUsers() {
+      const type = document.getElementById('export-type').value;
+      const resultArea = document.getElementById('export-result');
+      
+      try {
+        const res = await fetch('/api/moderator/users', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const users = await res.json();
+        
+        let filtered = users.filter(u => {
+          if (type === 'students') return u.role === 'student';
+          if (type === 'teachers') return u.role === 'teacher';
+          if (type === 'moderators') return u.role === 'moderator';
+          return false;
+        });
+        
+        let output;
+        if (type === 'students') {
+          output = filtered.map(u => `${u.username}:${u.class || ''}`).join('\n');
+        } else if (type === 'teachers') {
+          output = filtered.map(u => `${u.username}:${u.subject || ''}`).join('\n');
+        } else {
+          output = filtered.map(u => u.username).join('\n');
+        }
+        
+        resultArea.value = output || 'Нет пользователей данного типа';
+        
+        // Auto-select for easy copying
+        resultArea.select();
+      } catch (err) {
+        resultArea.value = 'Ошибка при экспорте';
+      }
     }
   </script>
 </body>
