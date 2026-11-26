@@ -682,6 +682,7 @@
           <div class="label">баллов</div>
           <div style="margin-top: 10px; opacity: 0.9;">
             ID: ${currentUser.id} | Класс: ${currentUser.class || 'Не указан'}
+            ${currentUser.level ? `<br>🎯 Уровень: ${currentUser.level}` : ''}
             ${currentUser.title ? `<br>🏆 ${currentUser.title}` : ''}
           </div>
         </div>
@@ -690,6 +691,8 @@
           <button class="btn btn-success" onclick="showImmunityModal()">📝 Переписать работу (50 баллов)</button>
           <button class="btn" onclick="showBellModal()">🎵 Песня на перемене (40 баллов)</button>
           <button class="btn" onclick="showProfileSection()">👤 Профиль</button>
+          <button class="btn" onclick="showProgressPass()">🎯 Прогресс Пасс</button>
+          <button class="btn" onclick="showShop()">🛒 Магазин</button>
           <button class="btn" onclick="showLeaderboard()">🏆 Лидеры</button>
           <button class="btn" onclick="showSearchModal()">🔍 Поиск</button>
           <button class="btn btn-secondary" onclick="loadStudentData()">🔄 Обновить</button>
@@ -880,6 +883,176 @@
           </div>
         </div>
       `;
+    }
+
+    async function showProgressPass() {
+      const content = document.getElementById('student-content');
+      content.innerHTML = '<div class="card"><h3>🎯 Загрузка Прогресс Пасс...</h3></div>';
+      
+      try {
+        const res = await fetch('/api/progress', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        const { progress, tasks, levels } = data;
+        const currentLevelData = levels.find(l => l.level === progress.level);
+        const nextLevelData = levels.find(l => l.level === progress.level + 1);
+        const progressPercent = nextLevelData ? 
+          Math.min(100, ((progress.xp - currentLevelData.required_xp) / (nextLevelData.required_xp - currentLevelData.required_xp)) * 100) : 100;
+        
+        const completedTasks = JSON.parse(progress.completed_tasks || '[]');
+        
+        content.innerHTML = `
+          <div class="card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
+            <h3>🎯 Прогресс Пасс</h3>
+            <div style="font-size: 48px; font-weight: bold; margin: 20px 0;">Уровень ${progress.level}</div>
+            <div style="background: rgba(255,255,255,0.3); border-radius: 10px; height: 20px; overflow: hidden; margin: 10px 0;">
+              <div style="background: #ffd700; height: 100%; width: ${progressPercent}%; transition: width 0.3s;"></div>
+            </div>
+            <div style="font-size: 14px; opacity: 0.9;">
+              ${progress.xp} / ${nextLevelData ? nextLevelData.required_xp : '∞'} XP
+            </div>
+            ${progress.level === 100 ? '<div style="margin-top: 10px; font-size: 18px;">🏆 Вы достигли максимального уровня!</div>' : ''}
+          </div>
+          
+          <div class="card">
+            <h3>📋 Задания</h3>
+            <div style="display: grid; gap: 10px;">
+              ${tasks.map(task => {
+                const isCompleted = completedTasks.includes(task.id);
+                return `
+                  <div style="background: ${isCompleted ? '#d4edda' : '#f8f9fa'}; padding: 15px; border-radius: 10px; border-left: 4px solid ${isCompleted ? '#28a745' : '#667eea'};">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                      <div>
+                        <div style="font-weight: bold;">${task.name}</div>
+                        <div style="color: #666; font-size: 13px;">${task.description}</div>
+                      </div>
+                      <div style="text-align: right;">
+                        <div style="color: #667eea; font-weight: bold;">+${task.xp_reward} XP</div>
+                        ${isCompleted ? '<div style="color: #28a745;">✓ Выполнено</div>' : ''}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+          
+          <div class="card">
+            <h3>🏆 Уровни и награды</h3>
+            <div style="max-height: 400px; overflow-y: auto;">
+              ${levels.slice(0, 20).map(l => `
+                <div style="display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #eee; ${l.level === progress.level ? 'background: #fff3cd; font-weight: bold;' : ''}">
+                  <div>Уровень ${l.level}</div>
+                  <div>${l.reward || '-'}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки Прогресс Пасс</h3></div>';
+      }
+    }
+
+    async function showShop() {
+      const content = document.getElementById('student-content');
+      content.innerHTML = '<div class="card"><h3>🛒 Загрузка магазина...</h3></div>';
+      
+      try {
+        const res = await fetch('/api/shop', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const items = await res.json();
+        
+        content.innerHTML = `
+          <div class="card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white;">
+            <h3>🛒 Магазин косметики</h3>
+            <div style="font-size: 24px; margin-top: 10px;">Ваш баланс: ${currentUser.balance} баллов</div>
+          </div>
+          
+          <div class="card">
+            <h3>🎨 Цвета профиля</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
+              ${items.filter(i => i.type === 'color').map(item => `
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; text-align: center; ${item.purchased ? 'opacity: 0.6;' : ''}">
+                  <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
+                  <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
+                  <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
+                  <div style="display: flex; gap: 10px; justify-content: center; align-items: center; margin-bottom: 10px;">
+                    <div style="width: 30px; height: 30px; background: ${item.value}; border-radius: 5px; border: 2px solid #ddd;"></div>
+                  </div>
+                  <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>
+                  ${item.purchased ? 
+                    '<div style="color: #28a745;">✓ Куплено</div>' : 
+                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">Купить</button>`
+                  }
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          
+          <div class="card">
+            <h3>🖼️ Рамки профиля</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
+              ${items.filter(i => i.type === 'border').map(item => `
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; text-align: center; ${item.purchased ? 'opacity: 0.6;' : ''}">
+                  <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
+                  <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
+                  <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
+                  <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>
+                  ${item.purchased ? 
+                    '<div style="color: #28a745;">✓ Куплено</div>' : 
+                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">Купить</button>`
+                  }
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          
+          <div class="card">
+            <h3>🌌 Фоны профиля</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
+              ${items.filter(i => i.type === 'background').map(item => `
+                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; text-align: center; ${item.purchased ? 'opacity: 0.6;' : ''}">
+                  <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
+                  <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
+                  <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
+                  <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>
+                  ${item.purchased ? 
+                    '<div style="color: #28a745;">✓ Куплено</div>' : 
+                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">Купить</button>`
+                  }
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки магазина</h3></div>';
+      }
+    }
+
+    async function buyItem(itemId) {
+      try {
+        const res = await fetch(`/api/shop/buy/${itemId}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          currentUser.balance = data.newBalance;
+          document.getElementById('balance').textContent = currentUser.balance;
+          showShop();
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при покупке');
+      }
     }
 
     async function loadStudentData() {
@@ -1477,6 +1650,7 @@
         <div class="nav">
           <button class="btn btn-success" onclick="showTeacherRequests()">📋 Заявки учеников</button>
           <button class="btn" onclick="showTeacherAward()">➕ Начислить баллы</button>
+          <button class="btn" onclick="showProfileSection()">👤 Профиль</button>
         </div>
 
         <div id="teacher-content"></div>
@@ -1723,6 +1897,7 @@
           <button class="btn" onclick="showSection('add-points')">➕ Начислить баллы</button>
           <button class="btn" onclick="showSection('bulk-import')">📥 Массовый импорт</button>
           <button class="btn btn-secondary" onclick="showSection('stats')">📊 Статистика</button>
+          <button class="btn" onclick="showModProfile()">👤 Профиль</button>
           ${currentUser.role === 'owner' ? '<button class="btn btn-success" onclick="showSection(\'register\')">➕ Создать пользователя</button>' : ''}
         </div>
 
@@ -1732,6 +1907,59 @@
 
     async function loadModeratorData() {
       showSection('requests');
+    }
+
+    function showModProfile() {
+      const content = document.getElementById('mod-content');
+      content.innerHTML = `
+        <div class="card">
+          <h3>👤 Ваш профиль</h3>
+          <div style="text-align: center; padding: 20px;">
+            <div style="width: 100px; height: 100px; background: ${currentUser.profile_color || '#667eea'}; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 48px; color: white;">
+              ${currentUser.role === 'owner' ? '👑' : currentUser.role === 'moderator' ? '🛡️' : '👨‍🏫'}
+            </div>
+            <h2 style="margin-bottom: 10px;">${currentUser.username}</h2>
+            <p style="color: #666; font-size: 16px; margin-bottom: 5px;">
+              ${currentUser.role === 'owner' ? 'Владелец' : currentUser.role === 'moderator' ? 'Модератор' : 'Учитель'}
+            </p>
+            ${currentUser.subject ? `<p style="color: #666;">Предмет: ${currentUser.subject}</p>` : ''}
+            ${currentUser.teacher_classes ? `<p style="color: #666;">Классы: ${currentUser.teacher_classes}</p>` : ''}
+            ${currentUser.title ? `<p style="margin-top: 15px; font-size: 18px;">🏆 ${currentUser.title}</p>` : ''}
+          </div>
+          
+          <div class="form-group">
+            <label>Цвет профиля</label>
+            <input type="color" id="mod-profile-color" value="${currentUser.profile_color || '#667eea'}" style="width: 100%; height: 50px; border: none; border-radius: 10px; cursor: pointer;">
+          </div>
+          <button class="btn btn-success" onclick="updateModProfileColor()">Сохранить цвет</button>
+        </div>
+      `;
+    }
+
+    async function updateModProfileColor() {
+      const color = document.getElementById('mod-profile-color').value;
+      
+      try {
+        const res = await fetch('/api/profile/color', {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ color })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          currentUser.profile_color = color;
+          showModProfile();
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при обновлении профиля');
+      }
     }
 
     function showSection(section) {

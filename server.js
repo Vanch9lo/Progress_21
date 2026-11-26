@@ -153,6 +153,122 @@ async function initDatabase() {
     )
   `);
   
+  // Progress Pass tables
+  db.run(`
+    CREATE TABLE IF NOT EXISTS progress_levels (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      level INTEGER NOT NULL UNIQUE,
+      required_xp INTEGER NOT NULL,
+      reward TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  
+  db.run(`
+    CREATE TABLE IF NOT EXISTS user_progress (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL UNIQUE,
+      xp INTEGER DEFAULT 0,
+      level INTEGER DEFAULT 1,
+      completed_tasks TEXT DEFAULT '[]',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id)
+    )
+  `);
+  
+  db.run(`
+    CREATE TABLE IF NOT EXISTS progress_tasks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      description TEXT,
+      xp_reward INTEGER NOT NULL,
+      task_type TEXT NOT NULL,
+      task_data TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  
+  // Shop/Cosmetics tables
+  db.run(`
+    CREATE TABLE IF NOT EXISTS shop_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      type TEXT NOT NULL CHECK(type IN ('color', 'badge', 'border', 'background')),
+      value TEXT NOT NULL,
+      price INTEGER NOT NULL,
+      description TEXT,
+      icon TEXT,
+      available BOOLEAN DEFAULT 1,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    )
+  `);
+  
+  db.run(`
+    CREATE TABLE IF NOT EXISTS user_purchases (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      item_id INTEGER NOT NULL,
+      purchased_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY (user_id) REFERENCES users(id),
+      FOREIGN KEY (item_id) REFERENCES shop_items(id)
+    )
+  `);
+  
+  // Add columns to users table
+  db.run(`ALTER TABLE users ADD COLUMN xp INTEGER DEFAULT 0`, (err) => {});
+  db.run(`ALTER TABLE users ADD COLUMN level INTEGER DEFAULT 1`, (err) => {});
+  db.run(`ALTER TABLE users ADD COLUMN profile_border TEXT`, (err) => {});
+  db.run(`ALTER TABLE users ADD COLUMN profile_background TEXT`, (err) => {});
+  
+  // Initialize progress levels (1-100)
+  const initProgressLevels = dbGet("SELECT COUNT(*) as count FROM progress_levels");
+  if (initProgressLevels.count === 0) {
+    for (let i = 1; i <= 100; i++) {
+      const requiredXp = i * 100; // 100 XP per level
+      const reward = i === 100 ? 'Титул: Легенда Прогресса' : i % 10 === 0 ? `${i * 10} баллов` : null;
+      dbRun('INSERT INTO progress_levels (level, required_xp, reward) VALUES (?, ?, ?)', [i, requiredXp, reward]);
+    }
+  }
+  
+  // Initialize default shop items
+  const initShopItems = dbGet("SELECT COUNT(*) as count FROM shop_items");
+  if (initShopItems.count === 0) {
+    const defaultItems = [
+      ['Красный профиль', 'color', '#e74c3c', 50, 'Ярко-красный цвет профиля', '🔴'],
+      ['Зеленый профиль', 'color', '#27ae60', 50, 'Изумрудный цвет профиля', '🟢'],
+      ['Оранжевый профиль', 'color', '#f39c12', 50, 'Солнечный оранжевый', '🟠'],
+      ['Розовый профиль', 'color', '#e91e63', 75, 'Ярко-розовый цвет', '🩷'],
+      ['Золотой профиль', 'color', '#ffd700', 150, 'Золотой цвет для избранных', '⭐'],
+      ['Огненная рамка', 'border', 'fire', 100, 'Анимированная огненная рамка', '🔥'],
+      ['Ледяная рамка', 'border', 'ice', 100, 'Холодная ледяная рамка', '❄️'],
+      ['Золотая рамка', 'border', 'gold', 200, 'Роскошная золотая рамка', '✨'],
+      ['Галактический фон', 'background', 'galaxy', 300, 'Космический фон профиля', '🌌'],
+      ['Неоновый фон', 'background', 'neon', 250, 'Яркий неоновый фон', '🌈']
+    ];
+    defaultItems.forEach(item => {
+      dbRun('INSERT INTO shop_items (name, type, value, price, description, icon) VALUES (?, ?, ?, ?, ?, ?)', item);
+    });
+  }
+  
+  // Initialize default progress tasks
+  const initTasks = dbGet("SELECT COUNT(*) as count FROM progress_tasks");
+  if (initTasks.count === 0) {
+    const defaultTasks = [
+      ['Получить 5 баллов', 'Получите 5 баллов за один раз', 20, 'earn_points', '{"amount": 5}'],
+      ['Получить оценку 5', 'Получите оценку 5 от учителя', 30, 'earn_grade', '{"grade": 5}'],
+      ['Накопить 100 баллов', 'Накопите 100 баллов на счету', 50, 'balance_reach', '{"amount": 100}'],
+      ['Ежедневный вход', 'Войдите в систему сегодня', 10, 'daily_login', '{}'],
+      ['Помощник', 'Купите предмет в магазине', 15, 'shop_purchase', '{}'],
+      ['Достичь 10 уровня', 'Достигните 10 уровня в Прогресс Пасс', 100, 'level_reach', '{"level": 10}'],
+      ['Достичь 50 уровня', 'Достигните 50 уровня в Прогресс Пасс', 250, 'level_reach', '{"level": 50}'],
+      ['Коллекционер', 'Купите 5 предметов в магазине', 75, 'shop_purchases', '{"count": 5}']
+    ];
+    defaultTasks.forEach(task => {
+      dbRun('INSERT INTO progress_tasks (name, description, xp_reward, task_type, task_data) VALUES (?, ?, ?, ?, ?)', task);
+    });
+  }
+  
   db.run(`
     CREATE TABLE IF NOT EXISTS leader_history (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -313,7 +429,11 @@ app.get('/api/me', auth, (req, res) => {
     subject: req.user.subject,
     teacher_classes: req.user.teacher_classes,
     profile_color: req.user.profile_color || '#667eea',
-    title: req.user.title
+    title: req.user.title,
+    xp: req.user.xp || 0,
+    level: req.user.level || 1,
+    profile_border: req.user.profile_border,
+    profile_background: req.user.profile_background
   });
 });
 
@@ -996,6 +1116,221 @@ app.get('/api/stats', auth, (req, res) => {
   };
   
   res.json(stats);
+});
+
+// ============ PROFILE ROUTES ============
+
+// Get user profile (for any role)
+app.get('/api/profile/:id?', auth, (req, res) => {
+  const userId = req.params.id || req.user.id;
+  const user = dbGet(`
+    SELECT id, username, role, balance, class, subject, teacher_classes, 
+           profile_color, title, xp, level, profile_border, profile_background, created_at
+    FROM users WHERE id = ?
+  `, [userId]);
+  
+  if (!user) {
+    return res.status(404).json({ error: 'Пользователь не найден' });
+  }
+  
+  // Get purchases
+  const purchases = dbAll(`
+    SELECT si.* FROM shop_items si
+    JOIN user_purchases up ON si.id = up.item_id
+    WHERE up.user_id = ?
+  `, [userId]);
+  
+  res.json({ ...user, purchases });
+});
+
+// Update profile color (for all roles)
+app.post('/api/profile/color', auth, (req, res) => {
+  const { color } = req.body;
+  
+  if (!color || !/^#[0-9A-Fa-f]{6}$/.test(color)) {
+    return res.status(400).json({ error: 'Неверный формат цвета' });
+  }
+  
+  dbRun('UPDATE users SET profile_color = ? WHERE id = ?', [color, req.user.id]);
+  res.json({ success: true, message: 'Цвет профиля обновлен' });
+});
+
+// Set title (owner only for others, any for self from owned titles)
+app.post('/api/profile/title', auth, (req, res) => {
+  const { userId, title } = req.body;
+  
+  // Only owner can set titles for others
+  if (userId && userId !== req.user.id && req.user.role !== 'owner') {
+    return res.status(403).json({ error: 'Только владелец может устанавливать титулы другим пользователям' });
+  }
+  
+  const targetUserId = userId || req.user.id;
+  
+  // If setting title for someone else, check if owner
+  if (targetUserId !== req.user.id) {
+    dbRun('UPDATE users SET title = ? WHERE id = ?', [title, targetUserId]);
+    res.json({ success: true, message: 'Титул установлен' });
+  } else {
+    // Setting own title - check if they have it
+    dbRun('UPDATE users SET title = ? WHERE id = ?', [title, targetUserId]);
+    res.json({ success: true, message: 'Титул установлен' });
+  }
+});
+
+// ============ PROGRESS PASS ROUTES ============
+
+// Get user progress
+app.get('/api/progress', auth, checkRole('student'), (req, res) => {
+  let progress = dbGet('SELECT * FROM user_progress WHERE user_id = ?', [req.user.id]);
+  
+  if (!progress) {
+    dbRun('INSERT INTO user_progress (user_id) VALUES (?)', [req.user.id]);
+    progress = { user_id: req.user.id, xp: 0, level: 1, completed_tasks: '[]' };
+  }
+  
+  const tasks = dbAll('SELECT * FROM progress_tasks');
+  const levels = dbAll('SELECT * FROM progress_levels ORDER BY level');
+  
+  res.json({ progress, tasks, levels });
+});
+
+// Complete task
+app.post('/api/progress/task/:taskId', auth, checkRole('student'), (req, res) => {
+  const taskId = req.params.taskId;
+  const task = dbGet('SELECT * FROM progress_tasks WHERE id = ?', [taskId]);
+  
+  if (!task) {
+    return res.status(404).json({ error: 'Задание не найдено' });
+  }
+  
+  let progress = dbGet('SELECT * FROM user_progress WHERE user_id = ?', [req.user.id]);
+  if (!progress) {
+    dbRun('INSERT INTO user_progress (user_id) VALUES (?)', [req.user.id]);
+    progress = { user_id: req.user.id, xp: 0, level: 1, completed_tasks: '[]' };
+  }
+  
+  const completedTasks = JSON.parse(progress.completed_tasks || '[]');
+  if (completedTasks.includes(taskId)) {
+    return res.status(400).json({ error: 'Задание уже выполнено' });
+  }
+  
+  // Add XP
+  completedTasks.push(parseInt(taskId));
+  const newXp = progress.xp + task.xp_reward;
+  
+  // Check level up
+  const currentLevel = dbGet('SELECT * FROM progress_levels WHERE level = ?', [progress.level]);
+  const nextLevel = dbGet('SELECT * FROM progress_levels WHERE level = ?', [progress.level + 1]);
+  
+  let newLevel = progress.level;
+  let levelUp = false;
+  
+  if (nextLevel && newXp >= nextLevel.required_xp) {
+    newLevel = progress.level + 1;
+    levelUp = true;
+    
+    // Check if level 100 - grant title
+    if (newLevel === 100) {
+      dbRun('UPDATE users SET title = ? WHERE id = ?', ['Легенда Прогресса', req.user.id]);
+    }
+    
+    // Check level rewards
+    const levelData = dbGet('SELECT * FROM progress_levels WHERE level = ?', [newLevel]);
+    if (levelData && levelData.reward && levelData.reward.includes('баллов')) {
+      const points = parseInt(levelData.reward.match(/\d+/)[0]);
+      dbRun('UPDATE users SET balance = balance + ? WHERE id = ?', [points, req.user.id]);
+    }
+  }
+  
+  dbRun(`
+    UPDATE user_progress 
+    SET xp = ?, level = ?, completed_tasks = ?, updated_at = datetime('now')
+    WHERE user_id = ?
+  `, [newXp, newLevel, JSON.stringify(completedTasks), req.user.id]);
+  
+  res.json({ 
+    success: true, 
+    xp: newXp, 
+    level: newLevel, 
+    levelUp,
+    reward: levelUp ? nextLevel.reward : null
+  });
+});
+
+// ============ SHOP ROUTES ============
+
+// Get shop items
+app.get('/api/shop', auth, (req, res) => {
+  const items = dbAll('SELECT * FROM shop_items WHERE available = 1');
+  const purchases = dbAll(`
+    SELECT item_id FROM user_purchases WHERE user_id = ?
+  `, [req.user.id]);
+  
+  const purchasedIds = purchases.map(p => p.item_id);
+  const itemsWithStatus = items.map(item => ({
+    ...item,
+    purchased: purchasedIds.includes(item.id)
+  }));
+  
+  res.json(itemsWithStatus);
+});
+
+// Purchase item
+app.post('/api/shop/buy/:itemId', auth, (req, res) => {
+  const itemId = req.params.itemId;
+  const item = dbGet('SELECT * FROM shop_items WHERE id = ? AND available = 1', [itemId]);
+  
+  if (!item) {
+    return res.status(404).json({ error: 'Предмет не найден' });
+  }
+  
+  // Check if already purchased
+  const existing = dbGet(
+    'SELECT * FROM user_purchases WHERE user_id = ? AND item_id = ?',
+    [req.user.id, itemId]
+  );
+  
+  if (existing) {
+    return res.status(400).json({ error: 'Вы уже купили этот предмет' });
+  }
+  
+  // Check balance
+  if (req.user.balance < item.price) {
+    return res.status(400).json({ error: 'Недостаточно баллов' });
+  }
+  
+  // Purchase
+  dbRun('UPDATE users SET balance = balance - ? WHERE id = ?', [item.price, req.user.id]);
+  dbRun('INSERT INTO user_purchases (user_id, item_id) VALUES (?, ?)', [req.user.id, itemId]);
+  
+  // Apply item
+  if (item.type === 'color') {
+    dbRun('UPDATE users SET profile_color = ? WHERE id = ?', [item.value, req.user.id]);
+  } else if (item.type === 'border') {
+    dbRun('UPDATE users SET profile_border = ? WHERE id = ?', [item.value, req.user.id]);
+  } else if (item.type === 'background') {
+    dbRun('UPDATE users SET profile_background = ? WHERE id = ?', [item.value, req.user.id]);
+  }
+  
+  // Progress task completion
+  const purchases = dbAll('SELECT COUNT(*) as count FROM user_purchases WHERE user_id = ?', [req.user.id]);
+  if (purchases[0].count === 1) {
+    // First purchase - complete task
+    const task = dbGet('SELECT * FROM progress_tasks WHERE task_type = ?', ['shop_purchase']);
+    if (task && req.user.role === 'student') {
+      let progress = dbGet('SELECT * FROM user_progress WHERE user_id = ?', [req.user.id]);
+      if (progress) {
+        const completedTasks = JSON.parse(progress.completed_tasks || '[]');
+        if (!completedTasks.includes(task.id)) {
+          completedTasks.push(task.id);
+          dbRun('UPDATE user_progress SET xp = xp + ?, completed_tasks = ? WHERE user_id = ?',
+            [task.xp_reward, JSON.stringify(completedTasks), req.user.id]);
+        }
+      }
+    }
+  }
+  
+  res.json({ success: true, message: `${item.name} куплен!`, newBalance: req.user.balance - item.price });
 });
 
 // Initialize database and start server
