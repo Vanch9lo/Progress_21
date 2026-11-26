@@ -271,7 +271,8 @@ app.post('/api/login', (req, res) => {
       username: user.username,
       role: user.role,
       balance: user.balance,
-      subject: user.subject
+      subject: user.subject,
+      teacher_classes: user.teacher_classes
     }
   });
 });
@@ -310,6 +311,7 @@ app.get('/api/me', auth, (req, res) => {
     balance: req.user.balance,
     class: req.user.class,
     subject: req.user.subject,
+    teacher_classes: req.user.teacher_classes,
     profile_color: req.user.profile_color || '#667eea',
     title: req.user.title
   });
@@ -324,6 +326,14 @@ app.post('/api/teacher/award', auth, checkRole('teacher', 'moderator', 'owner'),
   const student = dbGet('SELECT * FROM users WHERE id = ? AND role = ?', [studentId, 'student']);
   if (!student) {
     return res.status(404).json({ error: 'Ученик не найден' });
+  }
+  
+  // Check if teacher can award points to this student (must be their class)
+  if (req.user.role === 'teacher' && req.user.teacher_classes) {
+    const teacherClasses = req.user.teacher_classes.split(',').map(c => c.trim());
+    if (!teacherClasses.includes(student.class)) {
+      return res.status(403).json({ error: 'Вы можете начислять баллы только ученикам своих классов' });
+    }
   }
   
   // Calculate points based on grade
@@ -418,18 +428,7 @@ app.get('/api/students/search', auth, (req, res) => {
 });
 
 // Get teacher's subject requests
-app.get('/api/teacher/my-requests', auth, checkRole('teacher'), (req, res) => {
-  const requests = dbAll(`
-    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.created_at, 
-           u.username as student_name, u.class as student_class
-    FROM requests r 
-    JOIN users u ON r.student_id = u.id
-    WHERE r.subject = ? AND r.status = 'pending'
-    ORDER BY r.created_at DESC
-  `, [req.user.subject]);
-  
-  res.json(requests);
-});
+
 
 // ============ STUDENT ROUTES ============
 
@@ -565,10 +564,14 @@ app.get('/api/student/balance', auth, checkRole('student'), (req, res) => {
 
 // Get teacher's pending requests (requests for their subject)
 app.get('/api/teacher/my-requests', auth, checkRole('teacher'), (req, res) => {
-  if (!req.user.subject) {
+  if (!req.user.subject || !req.user.teacher_classes) {
     return res.json([]);
   }
   
+  // Get teacher's classes
+  const teacherClasses = req.user.teacher_classes.split(',').map(c => c.trim());
+  
+  // Get requests for teacher's subject AND teacher's classes
   const requests = dbAll(`
     SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.created_at, 
            u.username as student_name, u.class as student_class
@@ -578,7 +581,10 @@ app.get('/api/teacher/my-requests', auth, checkRole('teacher'), (req, res) => {
     ORDER BY r.created_at DESC
   `, [req.user.subject]);
   
-  res.json(requests);
+  // Filter by teacher's classes
+  const filteredRequests = requests.filter(r => teacherClasses.includes(r.student_class));
+  
+  res.json(filteredRequests);
 });
 
 // ============ MODERATOR ROUTES ============
@@ -628,6 +634,59 @@ app.post('/api/moderator/requests/:id', auth, checkRole('moderator', 'owner'), (
   
   if (request.status !== 'pending') {
     return res.status(400).json({ error: 'Запрос уже обработан' });
+  }
+  
+  // Update request
+  dbRun(`
+    UPDATE requests 
+    SET status = ?, processed_by = ?, processed_at = datetime('now')
+    WHERE id = ?
+  `, [status, req.user.id, requestId]);
+  
+  // If rejected, return points to student
+  if (status === 'rejected') {
+    dbRun('UPDATE users SET balance = balance + ? WHERE id = ?', [request.cost, request.student_id]);
+  }
+  
+  res.json({ 
+    success: true, 
+    message: `Запрос ${status === 'approved' ? 'одобрен' : 'отклонён'}` 
+  });
+});
+
+// Teacher process request (only for their classes)
+app.post('/api/teacher/requests/:id', auth, checkRole('teacher'), (req, res) => {
+  const { status } = req.body;
+  const requestId = req.params.id;
+  
+  const request = dbGet(`
+    SELECT r.*, u.class as student_class
+    FROM requests r
+    JOIN users u ON r.student_id = u.id
+    WHERE r.id = ?
+  `, [requestId]);
+  
+  if (!request) {
+    return res.status(404).json({ error: 'Запрос не найден' });
+  }
+  
+  if (request.status !== 'pending') {
+    return res.status(400).json({ error: 'Запрос уже обработан' });
+  }
+  
+  // Check if teacher has this class
+  if (!req.user.teacher_classes) {
+    return res.status(403).json({ error: 'У вас не указаны классы' });
+  }
+  
+  const teacherClasses = req.user.teacher_classes.split(',').map(c => c.trim());
+  if (!teacherClasses.includes(request.student_class)) {
+    return res.status(403).json({ error: 'Вы можете обрабатывать запросы только от своих классов' });
+  }
+  
+  // Check if request subject matches teacher's subject
+  if (request.subject !== req.user.subject) {
+    return res.status(403).json({ error: 'Этот запрос не по вашему предмету' });
   }
   
   // Update request

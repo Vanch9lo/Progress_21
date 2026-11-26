@@ -1467,6 +1467,11 @@
           <div class="amount" style="font-size: 36px;">${currentUser.subject || 'Не указан'}</div>
         </div>
         
+        <div class="balance-display">
+          <div class="label">Ваши классы</div>
+          <div class="amount" style="font-size: 24px;">${currentUser.teacher_classes || 'Не указаны'}</div>
+        </div>
+        
         <div class="stats-grid" id="stats"></div>
 
         <div class="nav">
@@ -1614,10 +1619,17 @@
         });
         const students = await res.json();
         
-        if (students.length === 0) {
-          resultsDiv.innerHTML = '<p style="color: #666; text-align: center; padding: 10px;">Ученики не найдены</p>';
+        // Filter by teacher's classes if available
+        let filteredStudents = students;
+        if (currentUser.teacher_classes) {
+          const teacherClasses = currentUser.teacher_classes.split(',').map(c => c.trim());
+          filteredStudents = students.filter(s => teacherClasses.includes(s.class));
+        }
+        
+        if (filteredStudents.length === 0) {
+          resultsDiv.innerHTML = '<p style="color: #666; text-align: center; padding: 10px;">Ученики ваших классов не найдены</p>';
         } else {
-          resultsDiv.innerHTML = students.map(s => `
+          resultsDiv.innerHTML = filteredStudents.map(s => `
             <div style="background: #f8f9fa; padding: 12px; margin-bottom: 8px; border-radius: 8px; cursor: pointer; transition: all 0.2s; border: 2px solid transparent;" 
                  onmouseover="this.style.background='#e9ecef'; this.style.borderColor='#667eea';" 
                  onmouseout="this.style.background='#f8f9fa'; this.style.borderColor='transparent';"
@@ -1646,7 +1658,7 @@
       if (!confirm(`Вы уверены, что хотите ${action} этот запрос?`)) return;
       
       try {
-        const res = await fetch(`/api/moderator/requests/${id}`, {
+        const res = await fetch(`/api/teacher/requests/${id}`, {
           method: 'POST',
           headers: { 
             'Authorization': `Bearer ${token}`,
@@ -1658,7 +1670,7 @@
         
         if (res.ok) {
           alert(data.message);
-          loadStudents();
+          showTeacherRequests();
         } else {
           alert(data.error);
         }
