@@ -849,6 +849,22 @@
               </div>
             </div>
             
+            <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+              <h4 style="margin-bottom: 15px;">🔐 Смена пароля</h4>
+              <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+                <div class="form-group">
+                  <input type="password" id="student-current-password" placeholder="Текущий пароль" style="width: 100%;">
+                </div>
+                <div class="form-group">
+                  <input type="password" id="student-new-password" placeholder="Новый пароль" style="width: 100%;">
+                </div>
+                <div class="form-group">
+                  <input type="password" id="student-confirm-password" placeholder="Повторите пароль" style="width: 100%;">
+                </div>
+              </div>
+              <button class="btn btn-success" onclick="changeStudentPassword()">Изменить пароль</button>
+            </div>
+            
             <div class="modal-buttons">
               <button class="btn btn-secondary" onclick="closeModal('profile-modal')">Закрыть</button>
             </div>
@@ -1216,6 +1232,50 @@
         }
       } catch (err) {
         alert('Ошибка при обновлении профиля');
+      }
+    }
+
+    async function changeStudentPassword() {
+      const currentPassword = document.getElementById('student-current-password').value;
+      const newPassword = document.getElementById('student-new-password').value;
+      const confirmPassword = document.getElementById('student-confirm-password').value;
+      
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        alert('Заполните все поля');
+        return;
+      }
+      
+      if (newPassword !== confirmPassword) {
+        alert('Новые пароли не совпадают');
+        return;
+      }
+      
+      if (newPassword.length < 4) {
+        alert('Пароль должен быть минимум 4 символа');
+        return;
+      }
+      
+      try {
+        const res = await fetch('/api/profile/password', {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          document.getElementById('student-current-password').value = '';
+          document.getElementById('student-new-password').value = '';
+          document.getElementById('student-confirm-password').value = '';
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при смене пароля');
       }
     }
 
@@ -1895,7 +1955,7 @@
           <button class="btn" onclick="showSection('requests')">📋 Запросы</button>
           <button class="btn" onclick="showSection('users')">👥 Пользователи</button>
           <button class="btn" onclick="showSection('add-points')">➕ Начислить баллы</button>
-          <button class="btn" onclick="showSection('bulk-import')">📥 Массовый импорт</button>
+          ${currentUser.role === 'owner' ? '<button class="btn" onclick="showSection(\'bulk-import\')">📥 Массовый импорт</button>' : ''}
           <button class="btn btn-secondary" onclick="showSection('stats')">📊 Статистика</button>
           <button class="btn" onclick="showModProfile()">👤 Профиль</button>
           ${currentUser.role === 'owner' ? '<button class="btn btn-success" onclick="showSection(\'register\')">➕ Создать пользователя</button>' : ''}
@@ -1933,6 +1993,23 @@
           </div>
           <button class="btn btn-success" onclick="updateModProfileColor()">Сохранить цвет</button>
         </div>
+        
+        <div class="card">
+          <h3>🔐 Смена пароля</h3>
+          <div class="form-group">
+            <label>Текущий пароль</label>
+            <input type="password" id="current-password" placeholder="Введите текущий пароль">
+          </div>
+          <div class="form-group">
+            <label>Новый пароль</label>
+            <input type="password" id="new-password-change" placeholder="Введите новый пароль">
+          </div>
+          <div class="form-group">
+            <label>Подтвердите новый пароль</label>
+            <input type="password" id="confirm-password" placeholder="Повторите новый пароль">
+          </div>
+          <button class="btn btn-success" onclick="changePassword()">Изменить пароль</button>
+        </div>
       `;
     }
 
@@ -1959,6 +2036,50 @@
         }
       } catch (err) {
         alert('Ошибка при обновлении профиля');
+      }
+    }
+
+    async function changePassword() {
+      const currentPassword = document.getElementById('current-password').value;
+      const newPassword = document.getElementById('new-password-change').value;
+      const confirmPassword = document.getElementById('confirm-password').value;
+      
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        alert('Заполните все поля');
+        return;
+      }
+      
+      if (newPassword !== confirmPassword) {
+        alert('Новые пароли не совпадают');
+        return;
+      }
+      
+      if (newPassword.length < 4) {
+        alert('Пароль должен быть минимум 4 символа');
+        return;
+      }
+      
+      try {
+        const res = await fetch('/api/profile/password', {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          document.getElementById('current-password').value = '';
+          document.getElementById('new-password-change').value = '';
+          document.getElementById('confirm-password').value = '';
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при смене пароля');
       }
     }
 
@@ -2525,7 +2646,20 @@
         const data = await res.json();
         
         if (res.ok) {
-          alert(`Пользователь ${username} создан!`);
+          // Show account details
+          const accountInfo = `
+Пользователь создан!
+━━━━━━━━━━━━━━━━━━
+Имя: ${username}
+Пароль: ${password}
+Роль: ${role === 'student' ? 'Ученик' : role === 'teacher' ? 'Учитель' : 'Модератор'}
+${userClass ? `Класс: ${userClass}` : ''}
+${subject ? `Предмет: ${subject}` : ''}
+${teacherClass ? `Классы: ${teacherClass}` : ''}
+━━━━━━━━━━━━━━━━━━
+ID: ${data.id}
+          `;
+          alert(accountInfo);
           document.getElementById('new-username').value = '';
           document.getElementById('new-password').value = '';
           document.getElementById('new-class').value = '';

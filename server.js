@@ -222,52 +222,55 @@ async function initDatabase() {
   db.run(`ALTER TABLE users ADD COLUMN profile_background TEXT`, (err) => {});
   
   // Initialize progress levels (1-100)
-  const initProgressLevels = dbGet("SELECT COUNT(*) as count FROM progress_levels");
-  if (initProgressLevels.count === 0) {
-    for (let i = 1; i <= 100; i++) {
-      const requiredXp = i * 100; // 100 XP per level
-      const reward = i === 100 ? 'Титул: Легенда Прогресса' : i % 10 === 0 ? `${i * 10} баллов` : null;
-      dbRun('INSERT INTO progress_levels (level, required_xp, reward) VALUES (?, ?, ?)', [i, requiredXp, reward]);
+  db.get("SELECT COUNT(*) as count FROM progress_levels", (err, row) => {
+    if (!err && row && row.count === 0) {
+      for (let i = 1; i <= 100; i++) {
+        const requiredXp = i * 100; // 100 XP per level
+        const reward = i === 100 ? 'Титул: Легенда Прогресса' : i % 10 === 0 ? `${i * 10} баллов` : null;
+        db.run('INSERT INTO progress_levels (level, required_xp, reward) VALUES (?, ?, ?)', [i, requiredXp, reward]);
+      }
     }
-  }
+  });
   
   // Initialize default shop items
-  const initShopItems = dbGet("SELECT COUNT(*) as count FROM shop_items");
-  if (initShopItems.count === 0) {
-    const defaultItems = [
-      ['Красный профиль', 'color', '#e74c3c', 50, 'Ярко-красный цвет профиля', '🔴'],
-      ['Зеленый профиль', 'color', '#27ae60', 50, 'Изумрудный цвет профиля', '🟢'],
-      ['Оранжевый профиль', 'color', '#f39c12', 50, 'Солнечный оранжевый', '🟠'],
-      ['Розовый профиль', 'color', '#e91e63', 75, 'Ярко-розовый цвет', '🩷'],
-      ['Золотой профиль', 'color', '#ffd700', 150, 'Золотой цвет для избранных', '⭐'],
-      ['Огненная рамка', 'border', 'fire', 100, 'Анимированная огненная рамка', '🔥'],
-      ['Ледяная рамка', 'border', 'ice', 100, 'Холодная ледяная рамка', '❄️'],
-      ['Золотая рамка', 'border', 'gold', 200, 'Роскошная золотая рамка', '✨'],
-      ['Галактический фон', 'background', 'galaxy', 300, 'Космический фон профиля', '🌌'],
-      ['Неоновый фон', 'background', 'neon', 250, 'Яркий неоновый фон', '🌈']
-    ];
-    defaultItems.forEach(item => {
-      dbRun('INSERT INTO shop_items (name, type, value, price, description, icon) VALUES (?, ?, ?, ?, ?, ?)', item);
-    });
-  }
+  db.get("SELECT COUNT(*) as count FROM shop_items", (err, row) => {
+    if (!err && row && row.count === 0) {
+      const defaultItems = [
+        ['Красный профиль', 'color', '#e74c3c', 50, 'Ярко-красный цвет профиля', '🔴'],
+        ['Зеленый профиль', 'color', '#27ae60', 50, 'Изумрудный цвет профиля', '🟢'],
+        ['Оранжевый профиль', 'color', '#f39c12', 50, 'Солнечный оранжевый', '🟠'],
+        ['Розовый профиль', 'color', '#e91e63', 75, 'Ярко-розовый цвет', '🩷'],
+        ['Золотой профиль', 'color', '#ffd700', 150, 'Золотой цвет для избранных', '⭐'],
+        ['Огненная рамка', 'border', 'fire', 100, 'Анимированная огненная рамка', '🔥'],
+        ['Ледяная рамка', 'border', 'ice', 100, 'Холодная ледяная рамка', '❄️'],
+        ['Золотая рамка', 'border', 'gold', 200, 'Роскошная золотая рамка', '✨'],
+        ['Галактический фон', 'background', 'galaxy', 300, 'Космический фон профиля', '🌌'],
+        ['Неоновый фон', 'background', 'neon', 250, 'Яркий неоновый фон', '🌈']
+      ];
+      defaultItems.forEach(item => {
+        db.run('INSERT INTO shop_items (name, type, value, price, description, icon) VALUES (?, ?, ?, ?, ?, ?)', item);
+      });
+    }
+  });
   
   // Initialize default progress tasks
-  const initTasks = dbGet("SELECT COUNT(*) as count FROM progress_tasks");
-  if (initTasks.count === 0) {
-    const defaultTasks = [
-      ['Получить 5 баллов', 'Получите 5 баллов за один раз', 20, 'earn_points', '{"amount": 5}'],
-      ['Получить оценку 5', 'Получите оценку 5 от учителя', 30, 'earn_grade', '{"grade": 5}'],
-      ['Накопить 100 баллов', 'Накопите 100 баллов на счету', 50, 'balance_reach', '{"amount": 100}'],
-      ['Ежедневный вход', 'Войдите в систему сегодня', 10, 'daily_login', '{}'],
-      ['Помощник', 'Купите предмет в магазине', 15, 'shop_purchase', '{}'],
-      ['Достичь 10 уровня', 'Достигните 10 уровня в Прогресс Пасс', 100, 'level_reach', '{"level": 10}'],
-      ['Достичь 50 уровня', 'Достигните 50 уровня в Прогресс Пасс', 250, 'level_reach', '{"level": 50}'],
-      ['Коллекционер', 'Купите 5 предметов в магазине', 75, 'shop_purchases', '{"count": 5}']
-    ];
-    defaultTasks.forEach(task => {
-      dbRun('INSERT INTO progress_tasks (name, description, xp_reward, task_type, task_data) VALUES (?, ?, ?, ?, ?)', task);
-    });
-  }
+  db.get("SELECT COUNT(*) as count FROM progress_tasks", (err, row) => {
+    if (!err && row && row.count === 0) {
+      const defaultTasks = [
+        ['Получить 5 баллов', 'Получите 5 баллов за один раз', 20, 'earn_points', '{"amount": 5}'],
+        ['Получить оценку 5', 'Получите оценку 5 от учителя', 30, 'earn_grade', '{"grade": 5}'],
+        ['Накопить 100 баллов', 'Накопите 100 баллов на счету', 50, 'balance_reach', '{"amount": 100}'],
+        ['Ежедневный вход', 'Войдите в систему сегодня', 10, 'daily_login', '{}'],
+        ['Помощник', 'Купите предмет в магазине', 15, 'shop_purchase', '{}'],
+        ['Достичь 10 уровня', 'Достигните 10 уровня в Прогресс Пасс', 100, 'level_reach', '{"level": 10}'],
+        ['Достичь 50 уровня', 'Достигните 50 уровня в Прогресс Пасс', 250, 'level_reach', '{"level": 50}'],
+        ['Коллекционер', 'Купите 5 предметов в магазине', 75, 'shop_purchases', '{"count": 5}']
+      ];
+      defaultTasks.forEach(task => {
+        db.run('INSERT INTO progress_tasks (name, description, xp_reward, task_type, task_data) VALUES (?, ?, ?, ?, ?)', task);
+      });
+    }
+  });
   
   db.run(`
     CREATE TABLE IF NOT EXISTS leader_history (
@@ -1153,6 +1156,20 @@ app.post('/api/profile/color', auth, (req, res) => {
   
   dbRun('UPDATE users SET profile_color = ? WHERE id = ?', [color, req.user.id]);
   res.json({ success: true, message: 'Цвет профиля обновлен' });
+});
+
+// Change password
+app.post('/api/profile/password', auth, (req, res) => {
+  const { currentPassword, newPassword } = req.body;
+  
+  const validPassword = bcrypt.compareSync(currentPassword, req.user.password);
+  if (!validPassword) {
+    return res.status(400).json({ error: 'Неверный текущий пароль' });
+  }
+  
+  const hashedPassword = bcrypt.hashSync(newPassword, 10);
+  dbRun('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, req.user.id]);
+  res.json({ success: true, message: 'Пароль успешно изменен' });
 });
 
 // Set title (owner only for others, any for self from owned titles)
