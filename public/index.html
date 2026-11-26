@@ -982,10 +982,13 @@
         });
         const items = await res.json();
         
+        const isOwner = currentUser.role === 'owner';
+        
         content.innerHTML = `
           <div class="card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white;">
             <h3>🛒 Магазин косметики</h3>
             <div style="font-size: 24px; margin-top: 10px;">Ваш баланс: ${currentUser.balance} баллов</div>
+            ${isOwner ? '<div style="margin-top: 10px; font-size: 16px; opacity: 0.9;">👑 Как владелец, вы имеете бесплатный доступ ко всей косметике!</div>' : ''}
           </div>
           
           <div class="card">
@@ -999,10 +1002,10 @@
                   <div style="display: flex; gap: 10px; justify-content: center; align-items: center; margin-bottom: 10px;">
                     <div style="width: 30px; height: 30px; background: ${item.value}; border-radius: 5px; border: 2px solid #ddd;"></div>
                   </div>
-                  <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>
+                  ${isOwner ? '<div style="color: #ffd700; font-weight: bold; margin-bottom: 10px;">👑 Бесплатно</div>' : `<div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>`}
                   ${item.purchased ? 
                     '<div style="color: #28a745;">✓ Куплено</div>' : 
-                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">Купить</button>`
+                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
                   }
                 </div>
               `).join('')}
@@ -1017,10 +1020,10 @@
                   <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
                   <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
                   <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
-                  <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>
+                  ${isOwner ? '<div style="color: #ffd700; font-weight: bold; margin-bottom: 10px;">👑 Бесплатно</div>' : `<div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>`}
                   ${item.purchased ? 
                     '<div style="color: #28a745;">✓ Куплено</div>' : 
-                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">Купить</button>`
+                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
                   }
                 </div>
               `).join('')}
@@ -1035,10 +1038,10 @@
                   <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
                   <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
                   <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
-                  <div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>
+                  ${isOwner ? '<div style="color: #ffd700; font-weight: bold; margin-bottom: 10px;">👑 Бесплатно</div>' : `<div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>`}
                   ${item.purchased ? 
                     '<div style="color: #28a745;">✓ Куплено</div>' : 
-                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">Купить</button>`
+                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
                   }
                 </div>
               `).join('')}
@@ -1416,29 +1419,85 @@
       }
       
       try {
-        const res = await fetch(`/api/students/search?q=${encodeURIComponent(query)}`, {
+        // Search for all users (students, teachers, moderators)
+        const res = await fetch(`/api/users/search?q=${encodeURIComponent(query)}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        const students = await res.json();
+        const users = await res.json();
         
-        if (students.length === 0) {
-          resultsDiv.innerHTML = '<p style="color: #666; text-align: center;">Ученики не найдены</p>';
+        if (users.length === 0) {
+          resultsDiv.innerHTML = '<p style="color: #666; text-align: center;">Пользователи не найдены</p>';
         } else {
-          resultsDiv.innerHTML = students.map(s => `
-            <div style="background: #f8f9fa; padding: 15px; margin-bottom: 10px; border-radius: 10px; cursor: pointer; transition: all 0.2s;" 
-                 onmouseover="this.style.background='#e9ecef'" 
-                 onmouseout="this.style.background='#f8f9fa'"
-                 onclick="viewStudentProfile(${s.id})">
-              <div style="font-size: 18px; font-weight: bold; color: #333;">${s.username}</div>
-              ${s.title ? `<div style="color: #667eea; font-size: 14px; margin-top: 5px;">🏆 ${s.title}</div>` : ''}
-              <div style="color: #666; font-size: 14px; margin-top: 5px;">
-                ID: ${s.id} | Класс: ${s.class || 'Не указан'} | Баллы: ${s.balance}
+          resultsDiv.innerHTML = users.map(u => {
+            const roleIcon = u.role === 'student' ? '👨‍🎓' : u.role === 'teacher' ? '👨‍🏫' : u.role === 'moderator' ? '🛡️' : '👑';
+            const roleName = u.role === 'student' ? 'Ученик' : u.role === 'teacher' ? 'Учитель' : u.role === 'moderator' ? 'Модератор' : 'Владелец';
+            
+            return `
+              <div style="background: #f8f9fa; padding: 15px; margin-bottom: 10px; border-radius: 10px; cursor: pointer; transition: all 0.2s;" 
+                   onmouseover="this.style.background='#e9ecef'" 
+                   onmouseout="this.style.background='#f8f9fa'"
+                   onclick="viewUserProfile(${u.id})">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                  <div>
+                    <div style="font-size: 18px; font-weight: bold; color: #333;">${roleIcon} ${u.username}</div>
+                    ${u.title ? `<div style="color: #667eea; font-size: 14px; margin-top: 5px;">🏆 ${u.title}</div>` : ''}
+                    <div style="color: #666; font-size: 14px; margin-top: 5px;">
+                      ID: ${u.id} | ${roleName} ${u.class ? `| Класс: ${u.class}` : ''} ${u.subject ? `| ${u.subject}` : ''}
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          `).join('');
+            `;
+          }).join('');
         }
       } catch (err) {
         resultsDiv.innerHTML = '<p style="color: #dc3545; text-align: center;">Ошибка поиска</p>';
+      }
+    }
+
+    async function viewUserProfile(userId) {
+      closeModal('search-modal');
+      document.getElementById('student-profile-modal').classList.remove('hidden');
+      document.getElementById('student-profile-content').innerHTML = '<p style="text-align: center;">Загрузка...</p>';
+      
+      try {
+        const res = await fetch(`/api/user/${userId}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const user = await res.json();
+        
+        const profileColor = user.profile_color || '#667eea';
+        const roleIcon = user.role === 'student' ? '👨‍🎓' : user.role === 'teacher' ? '👨‍🏫' : user.role === 'moderator' ? '🛡️' : '👑';
+        const roleName = user.role === 'student' ? 'Ученик' : user.role === 'teacher' ? 'Учитель' : user.role === 'moderator' ? 'Модератор' : 'Владелец';
+        
+        document.getElementById('student-profile-content').innerHTML = `
+          <div style="text-align: center; padding: 20px;">
+            <div style="width: 100px; height: 100px; background: ${profileColor}; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 48px; color: white;">
+              ${roleIcon}
+            </div>
+            <h2 style="margin-bottom: 10px;">${user.username}</h2>
+            <p style="color: #666; font-size: 16px; margin-bottom: 5px;">${roleName}</p>
+            ${user.title ? `<p style="margin-top: 15px; font-size: 18px;">🏆 ${user.title}</p>` : ''}
+            ${user.subject ? `<p style="color: #666;">Предмет: ${user.subject}</p>` : ''}
+            ${user.teacher_classes ? `<p style="color: #666;">Классы: ${user.teacher_classes}</p>` : ''}
+          </div>
+          
+          <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+            <h4 style="margin-bottom: 10px;">📊 Статистика</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <p><strong>ID:</strong> ${user.id}</p>
+              <p><strong>Баланс:</strong> ${user.balance} баллов</p>
+              ${user.class ? `<p><strong>Класс:</strong> ${user.class}</p>` : ''}
+              ${user.level ? `<p><strong>Уровень:</strong> ${user.level}</p>` : ''}
+            </div>
+          </div>
+          
+          <div class="modal-buttons">
+            <button class="btn btn-secondary" onclick="closeModal('student-profile-modal')">Закрыть</button>
+          </div>
+        `;
+      } catch (err) {
+        document.getElementById('student-profile-content').innerHTML = '<p style="color: #dc3545; text-align: center;">Ошибка загрузки профиля</p>';
       }
     }
 

@@ -550,6 +550,46 @@ app.get('/api/students/search', auth, (req, res) => {
   res.json(students);
 });
 
+// Search all users (students, teachers, moderators)
+app.get('/api/users/search', auth, (req, res) => {
+  const query = req.query.q || '';
+  
+  if (query.length < 2) {
+    return res.json([]);
+  }
+  
+  const users = dbAll(`
+    SELECT id, username, role, balance, class, title, profile_color, subject, teacher_classes
+    FROM users 
+    WHERE (username LIKE ? OR id = ?)
+    ORDER BY 
+      CASE 
+        WHEN role = 'student' THEN 1
+        WHEN role = 'teacher' THEN 2
+        WHEN role = 'moderator' THEN 3
+        ELSE 4
+      END,
+      balance DESC
+    LIMIT 20
+  `, [`%${query}%`, parseInt(query) || 0]);
+  
+  res.json(users);
+});
+
+// Get any user profile
+app.get('/api/user/:id', auth, (req, res) => {
+  const user = dbGet(`
+    SELECT id, username, role, balance, class, title, profile_color, subject, teacher_classes, xp, level, created_at
+    FROM users WHERE id = ?
+  `, [req.params.id]);
+  
+  if (!user) {
+    return res.status(404).json({ error: 'Пользователь не найден' });
+  }
+  
+  res.json(user);
+});
+
 // Get teacher's subject requests
 
 
@@ -614,8 +654,9 @@ app.post('/api/student/bell', auth, checkRole('student'), (req, res) => {
   const { mediaUrl, songName } = req.body;
   const cost = 40;
   
-  if (!mediaUrl) {
-    return res.status(400).json({ error: 'Укажите ссылку на песню' });
+  // Either mediaUrl or songName must be provided
+  if (!mediaUrl && !songName) {
+    return res.status(400).json({ error: 'Укажите ссылку или название песни' });
   }
   
   // Check if user has class and it's 5 or higher
@@ -649,7 +690,7 @@ app.post('/api/student/bell', auth, checkRole('student'), (req, res) => {
   
   // Create request for moderators (subject stores song name)
   const result = dbRun('INSERT INTO requests (student_id, type, cost, media_url, subject) VALUES (?, ?, ?, ?, ?)',
-    [req.user.id, 'bell', cost, mediaUrl, songName || 'Песня']
+    [req.user.id, 'bell', cost, mediaUrl || '', songName || 'Песня']
   );
   
   res.json({ 
@@ -1311,13 +1352,18 @@ app.post('/api/shop/buy/:itemId', auth, (req, res) => {
     return res.status(400).json({ error: 'Вы уже купили этот предмет' });
   }
   
-  // Check balance
-  if (req.user.balance < item.price) {
+  // Owner gets everything for free
+  const isOwner = req.user.role === 'owner';
+  
+  // Check balance (skip for owner)
+  if (!isOwner && req.user.balance < item.price) {
     return res.status(400).json({ error: 'Недостаточно баллов' });
   }
   
-  // Purchase
-  dbRun('UPDATE users SET balance = balance - ? WHERE id = ?', [item.price, req.user.id]);
+  // Purchase (deduct points only if not owner)
+  if (!isOwner) {
+    dbRun('UPDATE users SET balance = balance - ? WHERE id = ?', [item.price, req.user.id]);
+  }
   dbRun('INSERT INTO user_purchases (user_id, item_id) VALUES (?, ?)', [req.user.id, itemId]);
   
   // Apply item
@@ -1329,25 +1375,31 @@ app.post('/api/shop/buy/:itemId', auth, (req, res) => {
     dbRun('UPDATE users SET profile_background = ? WHERE id = ?', [item.value, req.user.id]);
   }
   
-  // Progress task completion
-  const purchases = dbAll('SELECT COUNT(*) as count FROM user_purchases WHERE user_id = ?', [req.user.id]);
-  if (purchases[0].count === 1) {
-    // First purchase - complete task
-    const task = dbGet('SELECT * FROM progress_tasks WHERE task_type = ?', ['shop_purchase']);
-    if (task && req.user.role === 'student') {
-      let progress = dbGet('SELECT * FROM user_progress WHERE user_id = ?', [req.user.id]);
-      if (progress) {
-        const completedTasks = JSON.parse(progress.completed_tasks || '[]');
-        if (!completedTasks.includes(task.id)) {
-          completedTasks.push(task.id);
-          dbRun('UPDATE user_progress SET xp = xp + ?, completed_tasks = ? WHERE user_id = ?',
-            [task.xp_reward, JSON.stringify(completedTasks), req.user.id]);
+  // Progress task completion (for students only)
+  if (req.user.role === 'student') {
+    const purchases = dbAll('SELECT COUNT(*) as count FROM user_purchases WHERE user_id = ?', [req.user.id]);
+    if (purchases[0].count === 1) {
+      // First purchase - complete task
+      const task = dbGet('SELECT * FROM progress_tasks WHERE task_type = ?', ['shop_purchase']);
+      if (task) {
+        let progress = dbGet('SELECT * FROM user_progress WHERE user_id = ?', [req.user.id]);
+        if (progress) {
+          const completedTasks = JSON.parse(progress.completed_tasks || '[]');
+          if (!completedTasks.includes(task.id)) {
+            completedTasks.push(task.id);
+            dbRun('UPDATE user_progress SET xp = xp + ?, completed_tasks = ? WHERE user_id = ?',
+              [task.xp_reward, JSON.stringify(completedTasks), req.user.id]);
+          }
         }
       }
     }
   }
   
-  res.json({ success: true, message: `${item.name} куплен!`, newBalance: req.user.balance - item.price });
+  res.json({ 
+    success: true, 
+    message: isOwner ? `${item.name} получен бесплатно!` : `${item.name} куплен!`, 
+    newBalance: isOwner ? req.user.balance : req.user.balance - item.price 
+  });
 });
 
 // Initialize database and start server
