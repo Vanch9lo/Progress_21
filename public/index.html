@@ -2015,6 +2015,7 @@
           <button class="btn" onclick="showSection('users')">👥 Пользователи</button>
           <button class="btn" onclick="showSection('add-points')">➕ Начислить баллы</button>
           ${currentUser.role === 'owner' ? '<button class="btn" onclick="showSection(\'bulk-import\')">📥 Массовый импорт</button>' : ''}
+          ${currentUser.role === 'owner' ? '<button class="btn btn-danger" onclick="showSection(\'owner-management\')">👑 Управление</button>' : ''}
           <button class="btn btn-secondary" onclick="showSection('stats')">📊 Статистика</button>
           <button class="btn" onclick="showModProfile()">👤 Профиль</button>
           ${currentUser.role === 'owner' ? '<button class="btn btn-success" onclick="showSection(\'register\')">➕ Создать пользователя</button>' : ''}
@@ -2299,6 +2300,38 @@
               
               <button class="btn" onclick="exportUsers()">📋 Экспортировать</button>
               <textarea id="export-result" style="width: 100%; height: 200px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace; margin-top: 10px;" placeholder="Здесь появится список..." readonly></textarea>
+            </div>
+          `;
+          break;
+          
+        case 'owner-management':
+          content.innerHTML = `
+            <div class="card" style="border: 3px solid #ffd700;">
+              <h3>👑 Управление системой (только для владельца)</h3>
+              
+              <div style="margin: 20px 0; padding: 20px; background: #fff3cd; border-radius: 10px;">
+                <h4 style="color: #856404;">⚠️ Опасные операции</h4>
+                <p style="color: #856404; margin-bottom: 15px;">Эти действия необратимы!</p>
+                
+                <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                  <button class="btn btn-danger" onclick="clearAllAccounts()">🗑️ Очистить все аккаунты</button>
+                  <button class="btn btn-secondary" onclick="resetAllBalances()">🔄 Сбросить все баллы</button>
+                </div>
+              </div>
+            </div>
+            
+            <div class="card">
+              <h3>📋 Все пользователи с паролями</h3>
+              <p style="color: #666; margin-bottom: 15px;">Список всех аккаунтов с их паролями для раздачи</p>
+              <button class="btn btn-success" onclick="generateUserPasswords()">🔑 Сгенерировать новые пароли</button>
+              <textarea id="all-users-passwords" style="width: 100%; height: 300px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace; margin-top: 15px;" placeholder="Нажмите 'Сгенерировать новые пароли' для получения списка..." readonly></textarea>
+            </div>
+            
+            <div class="card">
+              <h3>📤 Экспорт для раздачи аккаунтов</h3>
+              <p style="color: #666; margin-bottom: 15px;">Генерирует новый пароль для каждого пользователя</p>
+              <button class="btn" onclick="exportAllUsersWithPasswords()">📤 Экспортировать всех с паролями</button>
+              <textarea id="export-users-result" style="width: 100%; height: 400px; padding: 10px; border: 2px solid #e0e0e0; border-radius: 10px; font-family: monospace; margin-top: 15px;" placeholder="Здесь появится список всех пользователей..." readonly></textarea>
             </div>
           `;
           break;
@@ -2975,6 +3008,133 @@ ID: ${data.id}
         resultArea.select();
       } catch (err) {
         resultArea.value = 'Ошибка при экспорте';
+      }
+    }
+
+    async function clearAllAccounts() {
+      if (!confirm('⚠️ ВЫ УВЕРЕНЫ?\n\nЭто удалит ВСЕ аккаунты кроме вашего!\nЭто действие нельзя отменить!')) return;
+      if (!confirm('🔄 ПОСЛЕДНЕЕ ПРЕДУПРЕЖДЕНИЕ!\n\nВы действительно хотите удалить все аккаунты?')) return;
+      
+      try {
+        const res = await fetch('/api/owner/clear-accounts', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          loadUsers();
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при удалении аккаунтов');
+      }
+    }
+
+    async function resetAllBalances() {
+      if (!confirm('⚠️ Сбросить баллы всех пользователей?\n\nКосметика и покупки сохранятся!')) return;
+      
+      try {
+        const res = await fetch('/api/owner/reset-balances', {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при сбросе балансов');
+      }
+    }
+
+    async function generateUserPasswords() {
+      try {
+        const res = await fetch('/api/owner/users-with-passwords', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const users = await res.json();
+        
+        let output = '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+        output += '   СПИСОК АККАУНТОВ С ПАРОЛЯМИ\n';
+        output += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n';
+        
+        let currentRole = '';
+        users.forEach(u => {
+          const roleIcon = u.role === 'student' ? '👨‍🎓' : u.role === 'teacher' ? '👨‍🏫' : '🛡️';
+          const roleName = u.role === 'student' ? 'Ученик' : u.role === 'teacher' ? 'Учитель' : 'Модератор';
+          
+          if (currentRole !== u.role) {
+            output += `\n${roleIcon} ${roleName.toUpperCase()}:\n`;
+            output += '───────────────────────────────\n';
+            currentRole = u.role;
+          }
+          
+          output += `• ${u.username}\n`;
+          output += `  Пароль: ${u.tempPassword}\n`;
+          if (u.class) output += `  Класс: ${u.class}\n`;
+          if (u.subject) output += `  Предмет: ${u.subject}\n`;
+          if (u.teacher_classes) output += `  Классы: ${u.teacher_classes}\n`;
+          output += '\n';
+        });
+        
+        output += '\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+        output += '   Всего аккаунтов: ' + users.length + '\n';
+        output += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+        
+        document.getElementById('all-users-passwords').value = output;
+      } catch (err) {
+        alert('Ошибка при генерации паролей');
+      }
+    }
+
+    async function exportAllUsersWithPasswords() {
+      try {
+        const res = await fetch('/api/owner/export-users', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const users = await res.json();
+        
+        let output = '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+        output += '   ЭКСПОРТ АККАУНТОВ ДЛЯ РАЗДАЧИ\n';
+        output += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n\n';
+        
+        let currentRole = '';
+        users.forEach(u => {
+          const roleIcon = u.role === 'student' ? '👨‍🎓' : u.role === 'teacher' ? '👨‍🏫' : '🛡️';
+          const roleName = u.role === 'student' ? 'Ученик' : u.role === 'teacher' ? 'Учитель' : 'Модератор';
+          
+          if (currentRole !== u.role) {
+            output += `\n${roleIcon} ${roleName.toUpperCase()}:\n`;
+            output += '─────────────────────────────────────────\n';
+            currentRole = u.role;
+          }
+          
+          output += `Логин: ${u.username}\n`;
+          output += `Пароль: ${u.password}\n`;
+          if (u.class) output += `Класс: ${u.class}\n`;
+          if (u.subject) output += `Предмет: ${u.subject}\n`;
+          if (u.teacher_classes) output += `Классы: ${u.teacher_classes}\n`;
+          output += '\n';
+        });
+        
+        output += '\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+        output += '   Всего аккаунтов: ' + users.length + '\n';
+        output += '   Сгенерировано: ' + new Date().toLocaleString('ru') + '\n';
+        output += '━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n';
+        
+        const textarea = document.getElementById('export-users-result');
+        textarea.value = output;
+        textarea.select();
+        
+        alert(`✅ Экспортировано ${users.length} пользователей!\nТекст автоматически выделен для копирования.`);
+      } catch (err) {
+        alert('Ошибка при экспорте пользователей');
       }
     }
   </script>

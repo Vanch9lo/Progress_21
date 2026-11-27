@@ -1412,3 +1412,90 @@ initDatabase().then(() => {
   console.error('Ошибка инициализации базы данных:', err);
   process.exit(1);
 });
+
+
+// ============ OWNER ROUTES ============
+
+// Delete all accounts except owner
+app.post('/api/owner/clear-accounts', auth, checkRole('owner'), (req, res) => {
+  try {
+    // Delete all users except owner
+    dbRun('DELETE FROM users WHERE role != ?', ['owner']);
+    dbRun('DELETE FROM transactions');
+    dbRun('DELETE FROM requests');
+    dbRun('DELETE FROM grade_awards');
+    dbRun('DELETE FROM user_progress');
+    dbRun('DELETE FROM user_purchases');
+    
+    res.json({ success: true, message: 'Все аккаунты удалены (кроме владельца)' });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка при удалении аккаунтов' });
+  }
+});
+
+// Reset all balances (keep cosmetics)
+app.post('/api/owner/reset-balances', auth, checkRole('owner'), (req, res) => {
+  try {
+    dbRun('UPDATE users SET balance = 0 WHERE role != ?', ['owner']);
+    dbRun('DELETE FROM transactions');
+    dbRun('DELETE FROM requests');
+    
+    res.json({ success: true, message: 'Балансы всех пользователей сброшены' });
+  } catch (err) {
+    res.status(500).json({ error: 'Ошибка при сбросе балансов' });
+  }
+});
+
+// Get all users with temporary passwords (owner only)
+app.get('/api/owner/users-with-passwords', auth, checkRole('owner'), (req, res) => {
+  const users = dbAll(`
+    SELECT id, username, role, class, subject, teacher_classes, balance
+    FROM users 
+    WHERE role != 'owner'
+    ORDER BY 
+      CASE 
+        WHEN role = 'student' THEN 1
+        WHEN role = 'teacher' THEN 2
+        WHEN role = 'moderator' THEN 3
+        ELSE 4
+      END,
+      id
+  `);
+  
+  // Generate temporary passwords for each user
+  const usersWithTempPasswords = users.map(u => {
+    const tempPassword = Math.random().toString(36).substring(2, 10);
+    const hashedPassword = bcrypt.hashSync(tempPassword, 10);
+    dbRun('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, u.id]);
+    return { ...u, tempPassword };
+  });
+  
+  res.json(usersWithTempPasswords);
+});
+
+// Export all users with passwords for distribution
+app.get('/api/owner/export-users', auth, checkRole('owner'), (req, res) => {
+  const users = dbAll(`
+    SELECT id, username, role, class, subject, teacher_classes
+    FROM users 
+    WHERE role != 'owner'
+    ORDER BY 
+      CASE 
+        WHEN role = 'student' THEN 1
+        WHEN role = 'teacher' THEN 2
+        WHEN role = 'moderator' THEN 3
+        ELSE 4
+      END,
+      id
+  `);
+  
+  // Generate new random passwords for export
+  const usersWithPasswords = users.map(u => {
+    const newPassword = Math.random().toString(36).substring(2, 10);
+    const hashedPassword = bcrypt.hashSync(newPassword, 10);
+    dbRun('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, u.id]);
+    return { ...u, password: newPassword };
+  });
+  
+  res.json(usersWithPasswords);
+});
