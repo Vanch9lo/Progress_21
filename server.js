@@ -49,9 +49,15 @@ async function initDatabase() {
   `);
   
   // Add teacher_classes column if it doesn't exist
-  db.run(`ALTER TABLE users ADD COLUMN teacher_classes TEXT`, (err) => {
-    // Ignore error if column already exists
-  });
+  try {
+    const columns = db.exec("PRAGMA table_info(users)");
+    const hasTeacherClasses = columns[0]?.values?.some(col => col[1] === 'teacher_classes');
+    if (!hasTeacherClasses) {
+      db.run('ALTER TABLE users ADD COLUMN teacher_classes TEXT');
+    }
+  } catch (e) {
+    // Ignore error
+  }
   
   db.run(`
     CREATE TABLE IF NOT EXISTS transactions (
@@ -89,7 +95,11 @@ async function initDatabase() {
   
   // Add teacher_id column if it doesn't exist
   try {
-    db.run('ALTER TABLE requests ADD COLUMN teacher_id INTEGER REFERENCES users(id)');
+    const reqColumns = db.exec("PRAGMA table_info(requests)");
+    const hasTeacherId = reqColumns[0]?.values?.some(col => col[1] === 'teacher_id');
+    if (!hasTeacherId) {
+      db.run('ALTER TABLE requests ADD COLUMN teacher_id INTEGER REFERENCES users(id)');
+    }
   } catch (e) {
     // Column already exists
   }
