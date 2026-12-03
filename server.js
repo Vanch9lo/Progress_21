@@ -225,26 +225,35 @@ async function initDatabase() {
     )
   `);
   
-  // Add columns to users table
-  db.run(`ALTER TABLE users ADD COLUMN xp INTEGER DEFAULT 0`, (err) => {});
-  db.run(`ALTER TABLE users ADD COLUMN level INTEGER DEFAULT 1`, (err) => {});
-  db.run(`ALTER TABLE users ADD COLUMN profile_border TEXT`, (err) => {});
-  db.run(`ALTER TABLE users ADD COLUMN profile_background TEXT`, (err) => {});
+  // Add columns to users table if they don't exist
+  try {
+    const userColumns = db.exec("PRAGMA table_info(users)");
+    const columnNames = userColumns[0]?.values?.map(col => col[1]) || [];
+    
+    if (!columnNames.includes('xp')) db.run('ALTER TABLE users ADD COLUMN xp INTEGER DEFAULT 0');
+    if (!columnNames.includes('level')) db.run('ALTER TABLE users ADD COLUMN level INTEGER DEFAULT 1');
+    if (!columnNames.includes('profile_border')) db.run('ALTER TABLE users ADD COLUMN profile_border TEXT');
+    if (!columnNames.includes('profile_background')) db.run('ALTER TABLE users ADD COLUMN profile_background TEXT');
+  } catch (e) {}
   
   // Initialize progress levels (1-100)
-  db.get("SELECT COUNT(*) as count FROM progress_levels", (err, row) => {
-    if (!err && row && row.count === 0) {
+  try {
+    const levelsResult = db.exec("SELECT COUNT(*) as count FROM progress_levels");
+    const count = levelsResult[0]?.values?.[0]?.[0] || 0;
+    if (count === 0) {
       for (let i = 1; i <= 100; i++) {
-        const requiredXp = i * 100; // 100 XP per level
+        const requiredXp = i * 100;
         const reward = i === 100 ? 'Титул: Легенда Прогресса' : i % 10 === 0 ? `${i * 10} баллов` : null;
         db.run('INSERT INTO progress_levels (level, required_xp, reward) VALUES (?, ?, ?)', [i, requiredXp, reward]);
       }
     }
-  });
+  } catch (e) {}
   
   // Initialize default shop items
-  db.get("SELECT COUNT(*) as count FROM shop_items", (err, row) => {
-    if (!err && row && row.count === 0) {
+  try {
+    const shopResult = db.exec("SELECT COUNT(*) as count FROM shop_items");
+    const count = shopResult[0]?.values?.[0]?.[0] || 0;
+    if (count === 0) {
       const defaultItems = [
         ['Красный профиль', 'color', '#e74c3c', 50, 'Ярко-красный цвет профиля', '🔴'],
         ['Зеленый профиль', 'color', '#27ae60', 50, 'Изумрудный цвет профиля', '🟢'],
@@ -261,11 +270,13 @@ async function initDatabase() {
         db.run('INSERT INTO shop_items (name, type, value, price, description, icon) VALUES (?, ?, ?, ?, ?, ?)', item);
       });
     }
-  });
+  } catch (e) {}
   
   // Initialize default progress tasks
-  db.get("SELECT COUNT(*) as count FROM progress_tasks", (err, row) => {
-    if (!err && row && row.count === 0) {
+  try {
+    const tasksResult = db.exec("SELECT COUNT(*) as count FROM progress_tasks");
+    const count = tasksResult[0]?.values?.[0]?.[0] || 0;
+    if (count === 0) {
       const defaultTasks = [
         ['Получить 5 баллов', 'Получите 5 баллов за один раз', 20, 'earn_points', '{"amount": 5}'],
         ['Получить оценку 5', 'Получите оценку 5 от учителя', 30, 'earn_grade', '{"grade": 5}'],
@@ -280,7 +291,7 @@ async function initDatabase() {
         db.run('INSERT INTO progress_tasks (name, description, xp_reward, task_type, task_data) VALUES (?, ?, ?, ?, ?)', task);
       });
     }
-  });
+  } catch (e) {}
   
   db.run(`
     CREATE TABLE IF NOT EXISTS leader_history (
