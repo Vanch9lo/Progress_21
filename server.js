@@ -1881,10 +1881,9 @@ app.post('/api/owner/reset-ids', auth, checkRole('owner'), (req, res) => {
     res.status(500).json({ error: 'Ошибка при сбросе ID: ' + err.message });
   }
 });
-    const hashedPassword = bcrypt.hashSync(newPassword, 10);
-    dbRun('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, u.id]);
-    return { ...u, password: newPassword };
-  });
-  
-  res.json(usersWithPasswords);
+
+// Start server
+app.listen(PORT, () => {
+  console.log(`🚀 Сервер запущен на http://localhost:${PORT}`);
+  console.log('📚 Школьная система баллов готова к работе!');
 });
