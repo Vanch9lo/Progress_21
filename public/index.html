@@ -898,9 +898,6 @@
             <div id="student-profile-content">
               Загрузка...
             </div>
-            <div class="modal-buttons">
-              <button class="btn btn-secondary" onclick="closeModal('student-profile-modal')">Закрыть</button>
-            </div>
           </div>
         </div>
       `;
@@ -924,19 +921,13 @@
         
         const completedTasks = JSON.parse(progress.completed_tasks || '[]');
         
-        // Calculate rewards for each level
-        function getLevelReward(level) {
-          if (level === 100) return { icon: '🏆', text: 'Титул: Легенда Прогресса', special: true };
-          if (level % 10 === 0) return { icon: '⭐', text: `${level * 10} баллов`, points: level * 10 };
-          if (level % 5 === 0) return { icon: '🎁', text: 'Случайный подарок' };
-          return { icon: '✨', text: `${level * 5} XP бонус` };
-        }
-        
         content.innerHTML = `
           <style>
             @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
             @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
             @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+            @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+            @keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
             .level-card { transition: all 0.3s; }
             .level-card:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
             .current-level { animation: pulse 2s infinite; }
@@ -945,6 +936,19 @@
               background-size: 200% 100%;
               animation: shimmer 2s infinite;
             }
+            .notification {
+              position: fixed;
+              top: 20px;
+              right: 20px;
+              background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+              color: white;
+              padding: 15px 25px;
+              border-radius: 15px;
+              box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+              z-index: 10000;
+              animation: slideIn 0.5s ease-out;
+            }
+            .notification.hiding { animation: slideOut 0.5s ease-in forwards; }
           </style>
           
           <div class="card" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); color: white; position: relative; overflow: hidden;">
@@ -954,12 +958,142 @@
               <div style="font-size: 72px; font-weight: bold; margin: 10px 0; text-shadow: 0 0 30px rgba(255,215,0,0.5);">
                 ${progress.level === 100 ? '👑' : '🎯'} ${progress.level}
               </div>
-              <div style="background: rgba(255,255,255,0.1); border-radius: 15px; height: 30px; overflow: hidden; margin: 20px auto; max-width: 300px; position: relative;">
-                <div class="progress-bar-animated" style="height: 100%; width: ${progressPercent}%; border-radius: 15px;"></div>
-                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 12px; font-weight: bold;">
+              
+              <div style="background: rgba(255,255,255,0.1); border-radius: 15px; height: 35px; overflow: hidden; margin: 20px auto; max-width: 400px; position: relative;">
+                <div class="progress-bar-animated" style="height: 100%; width: ${progressPercent}%; border-radius: 15px; position: relative;">
+                  <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); background-size: 200% 100%; animation: shimmer 1.5s infinite;"></div>
+                </div>
+                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 13px; font-weight: bold; text-shadow: 0 1px 3px rgba(0,0,0,0.5);">
                   ${progress.xp} / ${nextLevelData ? nextLevelData.required_xp : 'MAX'} XP
                 </div>
               </div>
+              
+              <div style="display: flex; justify-content: center; gap: 30px; margin-top: 15px; font-size: 14px;">
+                <div><span style="opacity: 0.7;">Всего XP:</span> <strong>${progress.xp}</strong></div>
+                <div><span style="opacity: 0.7;">До след. уровня:</span> <strong>${nextLevelData ? (nextLevelData.required_xp - progress.xp) : 0}</strong></div>
+              </div>
+              
+              ${progress.level === 100 ? 
+                '<div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); border-radius: 10px; color: #1a1a2e; font-weight: bold;">🏆 ВЫ ДОСТИГЛИ МАКСИМАЛЬНОГО УРОВНЯ! 🏆</div>' : 
+                ''
+              }
+            </div>
+          </div>
+          
+          <div class="card">
+            <h3 style="display: flex; justify-content: space-between; align-items: center;">
+              <span>📋 Задания</span>
+              <span style="font-size: 14px; color: #667eea;">${completedTasks.length}/${tasks.length} выполнено</span>
+            </h3>
+            <div style="display: grid; gap: 10px; max-height: 400px; overflow-y: auto;">
+              ${tasks.map(task => {
+                const isCompleted = completedTasks.includes(task.id);
+                return `
+                  <div class="level-card" style="background: ${isCompleted ? 'linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%)' : 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'}; padding: 15px; border-radius: 15px; border-left: 4px solid ${isCompleted ? '#28a745' : '#667eea'}; position: relative; overflow: hidden; cursor: pointer;" 
+                       onclick="claimTaskReward(${task.id}, ${isCompleted}, ${task.xp_reward})">
+                    ${isCompleted ? '<div style="position: absolute; top: 5px; right: 10px; color: #28a745; font-size: 20px;">✓</div>' : ''}
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                      <div style="flex: 1;">
+                        <div style="font-weight: bold; font-size: 16px;">${task.name}</div>
+                        <div style="color: #666; font-size: 13px; margin-top: 5px;">${task.description}</div>
+                      </div>
+                      <div style="text-align: center; min-width: 80px;">
+                        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: bold; font-size: 18px;">
+                          +${task.xp_reward} XP
+                        </div>
+                        ${!isCompleted ? '<div style="font-size: 10px; color: #28a745; margin-top: 3px;">Нажми для выполнения</div>' : ''}
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+          
+          <div class="card">
+            <h3 style="margin-bottom: 20px;">🏆 Уровни и награды</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; max-height: 400px; overflow-y: auto; padding: 5px;">
+              ${levels.map(l => {
+                const isCurrent = l.level === progress.level;
+                const isPassed = l.level < progress.level;
+                const reward = l.reward || `${l.level * 5} XP`;
+                const isSpecial = l.level === 100 || l.level === 50 || l.level === 75 || l.level === 25;
+                
+                let bgStyle = 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)';
+                let textStyle = '#333';
+                
+                if (isCurrent) {
+                  bgStyle = 'linear-gradient(135deg, #ffd700 0%, #ffed4e 100%)';
+                  textStyle = '#1a1a2e';
+                } else if (isPassed) {
+                  bgStyle = 'linear-gradient(135deg, #28a745 0%, #20c997 100%)';
+                  textStyle = '#fff';
+                } else if (isSpecial) {
+                  bgStyle = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
+                  textStyle = '#fff';
+                }
+                
+                return `
+                  <div class="level-card ${isCurrent ? 'current-level' : ''}" style="
+                    background: ${bgStyle};
+                    padding: 12px 8px;
+                    border-radius: 12px;
+                    text-align: center;
+                    ${isCurrent ? 'box-shadow: 0 0 20px rgba(255,215,0,0.5);' : ''}
+                    ${l.level === 100 ? 'grid-column: span 2;' : ''}
+                  ">
+                    <div style="font-size: ${isSpecial ? '20px' : '16px'};">${l.reward_type === 'title' ? '🏆' : l.reward_type === 'border' ? '🖼️' : l.reward_type === 'background' ? '🌌' : l.reward_type === 'points' ? '💰' : '✨'}</div>
+                    <div style="font-weight: bold; margin: 5px 0; color: ${textStyle}; font-size: 14px;">Ур. ${l.level}</div>
+                    <div style="font-size: 9px; color: ${isCurrent || isPassed ? (isCurrent ? '#1a1a2e' : 'rgba(255,255,255,0.8)') : '#666'}; line-height: 1.2;">${reward.split(' ').slice(0, 3).join(' ')}</div>
+                    ${isCurrent ? '<div style="font-size: 9px; margin-top: 3px; font-weight: bold;">⬅ ВЫ</div>' : ''}
+                    ${isPassed ? '<div style="font-size: 9px; margin-top: 3px;">✓</div>' : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки Прогресс Пасс</h3></div>';
+      }
+    }
+    
+    function showNotification(message, icon = '✅') {
+      const existing = document.querySelector('.notification');
+      if (existing) existing.remove();
+      
+      const notification = document.createElement('div');
+      notification.className = 'notification';
+      notification.innerHTML = `<span style="font-size: 24px; margin-right: 10px;">${icon}</span><span>${message}</span>`;
+      document.body.appendChild(notification);
+      
+      setTimeout(() => {
+        notification.classList.add('hiding');
+        setTimeout(() => notification.remove(), 500);
+      }, 3000);
+    }
+    
+    async function claimTaskReward(taskId, isCompleted, xpReward) {
+      if (isCompleted) return;
+      
+      try {
+        const res = await fetch(`/api/progress/complete-task/${taskId}`, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          showNotification(`+${xpReward} XP за выполнение задания!`, '🎉');
+          showProgressPass();
+        } else {
+          // Если задание не может быть выполнено автоматически, показываем информацию
+          showNotification(data.message || 'Выполни условие задания', '📋');
+        }
+      } catch (err) {
+        console.error('Error claiming task:', err);
+      }
+    }
               ${progress.level === 100 ? 
                 '<div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); border-radius: 10px; color: #1a1a2e; font-weight: bold;">🏆 ВЫ ДОСТИГЛИ МАКСИМАЛЬНОГО УРОВНЯ! 🏆</div>' : 
                 `<div style="margin-top: 15px; opacity: 0.8;">До следующего уровня: ${nextLevelData ? (nextLevelData.required_xp - progress.xp) : 0} XP</div>`
@@ -1037,6 +1171,11 @@
         
         const isOwner = currentUser.role === 'owner';
         
+        const colors = items.filter(i => i.type === 'color');
+        const borders = items.filter(i => i.type === 'border');
+        const backgrounds = items.filter(i => i.type === 'background');
+        const effects = items.filter(i => i.type === 'effect');
+        
         content.innerHTML = `
           <div class="card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white;">
             <h3>🛒 Магазин косметики</h3>
@@ -1044,62 +1183,86 @@
             ${isOwner ? '<div style="margin-top: 10px; font-size: 16px; opacity: 0.9;">👑 Как владелец, вы имеете бесплатный доступ ко всей косметике!</div>' : ''}
           </div>
           
+          ${colors.length > 0 ? `
           <div class="card">
-            <h3>🎨 Цвета профиля</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
-              ${items.filter(i => i.type === 'color').map(item => `
-                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; text-align: center; ${item.purchased ? 'opacity: 0.6;' : ''}">
-                  <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
-                  <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
-                  <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
-                  <div style="display: flex; gap: 10px; justify-content: center; align-items: center; margin-bottom: 10px;">
-                    <div style="width: 30px; height: 30px; background: ${item.value}; border-radius: 5px; border: 2px solid #ddd;"></div>
-                  </div>
-                  ${isOwner ? '<div style="color: #ffd700; font-weight: bold; margin-bottom: 10px;">👑 Бесплатно</div>' : `<div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>`}
+            <h3>🎨 Цвета профиля (${colors.length})</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;">
+              ${colors.map(item => `
+                <div style="background: ${item.purchased ? '#d4edda' : '#f8f9fa'}; padding: 12px; border-radius: 10px; text-align: center; border: 2px solid ${item.purchased ? '#28a745' : 'transparent'};">
+                  <div style="font-size: 32px; margin-bottom: 5px;">${item.icon}</div>
+                  <div style="font-weight: bold; font-size: 14px; margin-bottom: 3px;">${item.name}</div>
+                  <div style="width: 25px; height: 25px; background: ${item.value}; border-radius: 5px; margin: 5px auto; border: 2px solid #ddd;"></div>
                   ${item.purchased ? 
-                    '<div style="color: #28a745;">✓ Куплено</div>' : 
-                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
+                    '<div style="color: #28a745; font-size: 12px;">✓ Куплено</div>' : 
+                    `<div style="font-weight: bold; color: #667eea; font-size: 14px; margin: 5px 0;">${isOwner ? '👑' : item.price + '₽'}</div>
+                    <button class="btn btn-success" style="width: 100%; font-size: 12px; padding: 6px;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
                   }
                 </div>
               `).join('')}
             </div>
           </div>
+          ` : ''}
           
+          ${borders.length > 0 ? `
           <div class="card">
-            <h3>🖼️ Рамки профиля</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
-              ${items.filter(i => i.type === 'border').map(item => `
-                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; text-align: center; ${item.purchased ? 'opacity: 0.6;' : ''}">
-                  <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
-                  <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
-                  <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
-                  ${isOwner ? '<div style="color: #ffd700; font-weight: bold; margin-bottom: 10px;">👑 Бесплатно</div>' : `<div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>`}
+            <h3>🖼️ Рамки профиля (${borders.length})</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;">
+              ${borders.map(item => `
+                <div style="background: ${item.purchased ? '#d4edda' : '#f8f9fa'}; padding: 12px; border-radius: 10px; text-align: center; border: 2px solid ${item.purchased ? '#28a745' : 'transparent'};">
+                  <div style="font-size: 32px; margin-bottom: 5px;">${item.icon}</div>
+                  <div style="font-weight: bold; font-size: 13px; margin-bottom: 3px;">${item.name}</div>
+                  <div style="color: #666; font-size: 11px;">${item.description || ''}</div>
                   ${item.purchased ? 
-                    '<div style="color: #28a745;">✓ Куплено</div>' : 
-                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
+                    '<div style="color: #28a745; font-size: 12px; margin-top: 5px;">✓ Куплено</div>' : 
+                    `<div style="font-weight: bold; color: #667eea; font-size: 14px; margin: 5px 0;">${isOwner ? '👑' : item.price + '₽'}</div>
+                    <button class="btn btn-success" style="width: 100%; font-size: 12px; padding: 6px;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
                   }
                 </div>
               `).join('')}
             </div>
           </div>
+          ` : ''}
           
+          ${backgrounds.length > 0 ? `
           <div class="card">
-            <h3>🌌 Фоны профиля</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 15px;">
-              ${items.filter(i => i.type === 'background').map(item => `
-                <div style="background: #f8f9fa; padding: 15px; border-radius: 10px; text-align: center; ${item.purchased ? 'opacity: 0.6;' : ''}">
-                  <div style="font-size: 40px; margin-bottom: 10px;">${item.icon}</div>
-                  <div style="font-weight: bold; margin-bottom: 5px;">${item.name}</div>
-                  <div style="color: #666; font-size: 13px; margin-bottom: 10px;">${item.description}</div>
-                  ${isOwner ? '<div style="color: #ffd700; font-weight: bold; margin-bottom: 10px;">👑 Бесплатно</div>' : `<div style="font-weight: bold; color: #667eea; margin-bottom: 10px;">${item.price} баллов</div>`}
+            <h3>🌌 Фоны профиля (${backgrounds.length})</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;">
+              ${backgrounds.map(item => `
+                <div style="background: ${item.purchased ? '#d4edda' : '#f8f9fa'}; padding: 12px; border-radius: 10px; text-align: center; border: 2px solid ${item.purchased ? '#28a745' : 'transparent'};">
+                  <div style="font-size: 32px; margin-bottom: 5px;">${item.icon}</div>
+                  <div style="font-weight: bold; font-size: 13px; margin-bottom: 3px;">${item.name}</div>
+                  <div style="color: #666; font-size: 11px;">${item.description || ''}</div>
                   ${item.purchased ? 
-                    '<div style="color: #28a745;">✓ Куплено</div>' : 
-                    `<button class="btn btn-success" style="width: 100%;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
+                    '<div style="color: #28a745; font-size: 12px; margin-top: 5px;">✓ Куплено</div>' : 
+                    `<div style="font-weight: bold; color: #667eea; font-size: 14px; margin: 5px 0;">${isOwner ? '👑' : item.price + '₽'}</div>
+                    <button class="btn btn-success" style="width: 100%; font-size: 12px; padding: 6px;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
                   }
                 </div>
               `).join('')}
             </div>
           </div>
+          ` : ''}
+          
+          ${effects.length > 0 ? `
+          <div class="card" style="border: 2px solid #ffd700;">
+            <h3 style="color: #ffd700;">✨ Ивентовые эффекты (${effects.length})</h3>
+            <p style="color: #666; font-size: 12px; margin-bottom: 10px;">Особые эффекты для вашего профиля!</p>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;">
+              ${effects.map(item => `
+                <div style="background: ${item.purchased ? '#d4edda' : 'linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%)'}; padding: 12px; border-radius: 10px; text-align: center; border: 2px solid ${item.purchased ? '#28a745' : '#ffd700'};">
+                  <div style="font-size: 32px; margin-bottom: 5px;">${item.icon}</div>
+                  <div style="font-weight: bold; font-size: 13px; margin-bottom: 3px;">${item.name}</div>
+                  <div style="color: #666; font-size: 11px;">${item.description || ''}</div>
+                  ${item.purchased ? 
+                    '<div style="color: #28a745; font-size: 12px; margin-top: 5px;">✓ Куплено</div>' : 
+                    `<div style="font-weight: bold; color: #ffd700; font-size: 14px; margin: 5px 0;">${isOwner ? '👑' : item.price + '₽'}</div>
+                    <button class="btn btn-success" style="width: 100%; font-size: 12px; padding: 6px;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
+                  }
+                </div>
+              `).join('')}
+            </div>
+          </div>
+          ` : ''}
         `;
       } catch (err) {
         content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки магазина</h3></div>';

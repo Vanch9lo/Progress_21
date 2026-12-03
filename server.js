@@ -186,9 +186,19 @@ async function initDatabase() {
       level INTEGER NOT NULL UNIQUE,
       required_xp INTEGER NOT NULL,
       reward TEXT,
+      reward_type TEXT,
+      reward_value TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  
+  // Add reward_type and reward_value columns if they don't exist
+  try {
+    const levelColumns = db.exec("PRAGMA table_info(progress_levels)");
+    const colNames = levelColumns[0]?.values?.map(col => col[1]) || [];
+    if (!colNames.includes('reward_type')) db.run('ALTER TABLE progress_levels ADD COLUMN reward_type TEXT');
+    if (!colNames.includes('reward_value')) db.run('ALTER TABLE progress_levels ADD COLUMN reward_value TEXT');
+  } catch (e) {}
   
   db.run(`
     CREATE TABLE IF NOT EXISTS user_progress (
@@ -220,7 +230,7 @@ async function initDatabase() {
     CREATE TABLE IF NOT EXISTS shop_items (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
-      type TEXT NOT NULL CHECK(type IN ('color', 'badge', 'border', 'background')),
+      type TEXT NOT NULL CHECK(type IN ('color', 'badge', 'border', 'background', 'effect')),
       value TEXT NOT NULL,
       price INTEGER NOT NULL,
       description TEXT,
@@ -252,15 +262,58 @@ async function initDatabase() {
     if (!columnNames.includes('profile_background')) db.run('ALTER TABLE users ADD COLUMN profile_background TEXT');
   } catch (e) {}
   
-  // Initialize progress levels (1-100)
+  // Initialize progress levels (1-100) with diverse rewards
   try {
     const levelsResult = db.exec("SELECT COUNT(*) as count FROM progress_levels");
     const count = levelsResult[0]?.values?.[0]?.[0] || 0;
     if (count === 0) {
       for (let i = 1; i <= 100; i++) {
         const requiredXp = i * 100;
-        const reward = i === 100 ? 'Титул: Легенда Прогресса' : i % 10 === 0 ? `${i * 10} баллов` : null;
-        db.run('INSERT INTO progress_levels (level, required_xp, reward) VALUES (?, ?, ?)', [i, requiredXp, reward]);
+        let reward = null;
+        let rewardType = null;
+        let rewardValue = null;
+        
+        // Разнообразные награды
+        if (i === 100) {
+          reward = '🏆 Титул: Легенда Прогресса';
+          rewardType = 'title';
+          rewardValue = 'Легенда Прогресса';
+        } else if (i === 50) {
+          reward = '👑 Королевская рамка';
+          rewardType = 'border';
+          rewardValue = 'royal';
+        } else if (i === 25) {
+          reward = '🌈 Радужная рамка';
+          rewardType = 'border';
+          rewardValue = 'rainbow';
+        } else if (i === 75) {
+          reward = '🌌 Галактический фон';
+          rewardType = 'background';
+          rewardValue = 'galaxy';
+        } else if (i % 10 === 0) {
+          reward = `${i * 10} баллов`;
+          rewardType = 'points';
+          rewardValue = i * 10;
+        } else if (i % 5 === 0) {
+          const rewards = [
+            ['💎 Осколочная рамка', 'border', 'shattered'],
+            ['⚡ Молниевая рамка', 'border', 'lightning'],
+            ['🌸 Цветочная рамка', 'border', 'flowers'],
+            ['⭐ Звездная рамка', 'border', 'stars'],
+            ['🎮 Пиксельная рамка', 'border', 'pixel']
+          ];
+          const r = rewards[(i / 5) % rewards.length];
+          reward = r[0];
+          rewardType = r[1];
+          rewardValue = r[2];
+        } else {
+          reward = `${i * 5} XP бонус`;
+          rewardType = 'xp';
+          rewardValue = i * 5;
+        }
+        
+        db.run('INSERT INTO progress_levels (level, required_xp, reward, reward_type, reward_value) VALUES (?, ?, ?, ?, ?)', 
+          [i, requiredXp, reward, rewardType, rewardValue]);
       }
     }
   } catch (e) {}
@@ -271,16 +324,52 @@ async function initDatabase() {
     const count = shopResult[0]?.values?.[0]?.[0] || 0;
     if (count === 0) {
       const defaultItems = [
+        // ===== ЦВЕТА ПРОФИЛЯ =====
         ['Красный профиль', 'color', '#e74c3c', 50, 'Ярко-красный цвет профиля', '🔴'],
         ['Зеленый профиль', 'color', '#27ae60', 50, 'Изумрудный цвет профиля', '🟢'],
         ['Оранжевый профиль', 'color', '#f39c12', 50, 'Солнечный оранжевый', '🟠'],
         ['Розовый профиль', 'color', '#e91e63', 75, 'Ярко-розовый цвет', '🩷'],
+        ['Синий профиль', 'color', '#3498db', 50, 'Небесно-синий цвет', '🔵'],
+        ['Фиолетовый профиль', 'color', '#9b59b6', 75, 'Королевский фиолетовый', '🟣'],
+        ['Бирюзовый профиль', 'color', '#1abc9c', 60, 'Морская волна', '🩵'],
+        ['Желтый профиль', 'color', '#f1c40f', 50, 'Солнечный желтый', '🟡'],
+        ['Серый профиль', 'color', '#95a5a6', 40, 'Сдержанный серый', '⚪'],
+        ['Черный профиль', 'color', '#2c3e50', 100, 'Элегантный черный', '🖤'],
         ['Золотой профиль', 'color', '#ffd700', 150, 'Золотой цвет для избранных', '⭐'],
+        ['Радужный профиль', 'color', 'rainbow', 300, 'Переливающийся радужный цвет', '🌈'],
+        
+        // ===== РАМКИ ПРОФИЛЯ =====
         ['Огненная рамка', 'border', 'fire', 100, 'Анимированная огненная рамка', '🔥'],
         ['Ледяная рамка', 'border', 'ice', 100, 'Холодная ледяная рамка', '❄️'],
         ['Золотая рамка', 'border', 'gold', 200, 'Роскошная золотая рамка', '✨'],
+        ['Неоновая рамка', 'border', 'neon', 150, 'Яркая неоновая рамка', '💫'],
+        ['Радужная рамка', 'border', 'rainbow', 250, 'Переливающаяся рамка', '🌈'],
+        ['Осколочная рамка', 'border', 'shattered', 120, 'Рамка из осколков', '💎'],
+        ['Пузырьковая рамка', 'border', 'bubbles', 100, 'Игривая рамка с пузырьками', '🫧'],
+        ['Молниевая рамка', 'border', 'lightning', 130, 'Электрическая рамка', '⚡'],
+        ['Цветочная рамка', 'border', 'flowers', 110, 'Романтичная цветочная рамка', '🌸'],
+        ['Звездная рамка', 'border', 'stars', 140, 'Рамка со звездами', '⭐'],
+        ['Пиксельная рамка', 'border', 'pixel', 90, 'Ретро пиксельная рамка', '🎮'],
+        ['Королевская рамка', 'border', 'royal', 300, 'Роскошная королевская рамка', '👑'],
+        
+        // ===== ФОНЫ ПРОФИЛЯ =====
         ['Галактический фон', 'background', 'galaxy', 300, 'Космический фон профиля', '🌌'],
-        ['Неоновый фон', 'background', 'neon', 250, 'Яркий неоновый фон', '🌈']
+        ['Неоновый фон', 'background', 'neon', 250, 'Яркий неоновый фон', '🌈'],
+        ['Лесной фон', 'background', 'forest', 200, 'Спокойный лесной фон', '🌲'],
+        ['Океанский фон', 'background', 'ocean', 200, 'Морской фон с волнами', '🌊'],
+        ['Закатный фон', 'background', 'sunset', 180, 'Теплый закатный фон', '🌅'],
+        ['Ночной город', 'background', 'nightcity', 250, 'Ночной мегаполис', '🏙️'],
+        ['Горный фон', 'background', 'mountains', 180, 'Величественные горы', '⛰️'],
+        ['Сакурный фон', 'background', 'sakura', 220, 'Цветущая сакура', '🌸'],
+        ['Абстрактный фон', 'background', 'abstract', 150, 'Абстрактные фигуры', '🎨'],
+        ['Матричный фон', 'background', 'matrix', 200, 'Цифровой дождь', '💻'],
+        
+        // ===== ЭФФЕКТЫ (ИВЕНТОВЫЕ) =====
+        ['Снежный эффект', 'effect', 'snow', 500, 'Падающие снежинки', '❄️'],
+        ['Огненный эффект', 'effect', 'fireflies', 500, 'Летающие огоньки', '🔥'],
+        ['Конфетти эффект', 'effect', 'confetti', 600, 'Праздничное конфетти', '🎊'],
+        ['Сердечки эффект', 'effect', 'hearts', 450, 'Летящие сердечки', '💕'],
+        ['Музыкальный эффект', 'effect', 'music', 400, 'Музыкальные ноты', '🎵']
       ];
       defaultItems.forEach(item => {
         db.run('INSERT INTO shop_items (name, type, value, price, description, icon) VALUES (?, ?, ?, ?, ?, ?)', item);
@@ -288,20 +377,54 @@ async function initDatabase() {
     }
   } catch (e) {}
   
-  // Initialize default progress tasks
+  // Initialize default progress tasks with more XP and variety
   try {
     const tasksResult = db.exec("SELECT COUNT(*) as count FROM progress_tasks");
     const count = tasksResult[0]?.values?.[0]?.[0] || 0;
     if (count === 0) {
       const defaultTasks = [
-        ['Получить 5 баллов', 'Получите 5 баллов за один раз', 20, 'earn_points', '{"amount": 5}'],
-        ['Получить оценку 5', 'Получите оценку 5 от учителя', 30, 'earn_grade', '{"grade": 5}'],
-        ['Накопить 100 баллов', 'Накопите 100 баллов на счету', 50, 'balance_reach', '{"amount": 100}'],
-        ['Ежедневный вход', 'Войдите в систему сегодня', 10, 'daily_login', '{}'],
-        ['Помощник', 'Купите предмет в магазине', 15, 'shop_purchase', '{}'],
-        ['Достичь 10 уровня', 'Достигните 10 уровня в Прогресс Пасс', 100, 'level_reach', '{"level": 10}'],
-        ['Достичь 50 уровня', 'Достигните 50 уровня в Прогресс Пасс', 250, 'level_reach', '{"level": 50}'],
-        ['Коллекционер', 'Купите 5 предметов в магазине', 75, 'shop_purchases', '{"count": 5}']
+        // ===== ЕЖЕДНЕВНЫЕ ЗАДАНИЯ =====
+        ['Ежедневный вход', 'Войдите в систему сегодня', 50, 'daily_login', '{}'],
+        ['Первый урок', 'Получите первую оценку за день', 75, 'daily_grade', '{}'],
+        ['Активный ученик', 'Заработайте 10 баллов за день', 100, 'daily_points', '{"amount": 10}'],
+        
+        // ===== ЗАДАНИЯ НА БАЛЛЫ =====
+        ['Начинающий', 'Накопите 50 баллов на счету', 100, 'balance_reach', '{"amount": 50}'],
+        ['Богач', 'Накопите 100 баллов на счету', 200, 'balance_reach', '{"amount": 100}'],
+        ['Миллионер', 'Накопите 500 баллов на счету', 500, 'balance_reach', '{"amount": 500}'],
+        ['Олигарх', 'Накопите 1000 баллов на счету', 1000, 'balance_reach', '{"amount": 1000}'],
+        
+        // ===== ЗАДАНИЯ НА ОЦЕНКИ =====
+        ['Отличник', 'Получите 5 оценок "5"', 300, 'grades_count', '{"grade": 5, "count": 5}'],
+        ['Хорошист', 'Получите 10 оценок "4" или "5"', 250, 'good_grades', '{"count": 10}'],
+        ['Звезда урока', 'Получите 5 баллов за один раз', 150, 'earn_points', '{"amount": 5}'],
+        ['Любимый ученик', 'Получите 10 баллов за один раз', 250, 'earn_points', '{"amount": 10}'],
+        
+        // ===== ЗАДАНИЯ НА УРОВНИ =====
+        ['Новичок', 'Достигните 5 уровня', 200, 'level_reach', '{"level": 5}'],
+        ['Ученик', 'Достигните 10 уровня', 400, 'level_reach', '{"level": 10}'],
+        ['Продвинутый', 'Достигните 25 уровня', 800, 'level_reach', '{"level": 25}'],
+        ['Эксперт', 'Достигните 50 уровня', 1500, 'level_reach', '{"level": 50}'],
+        ['Мастер', 'Достигните 75 уровня', 2500, 'level_reach', '{"level": 75}'],
+        ['Легенда', 'Достигните 100 уровня', 5000, 'level_reach', '{"level": 100}'],
+        
+        // ===== ЗАДАНИЯ НА ПОКУПКИ =====
+        ['Покупатель', 'Купите 1 предмет в магазине', 100, 'shop_purchase', '{}'],
+        ['Коллекционер', 'Купите 5 предметов в магазине', 400, 'shop_purchases', '{"count": 5}'],
+        ['Шопоголик', 'Купите 10 предметов в магазине', 800, 'shop_purchases', '{"count": 10}'],
+        ['Модник', 'Купите 3 цвета профиля', 300, 'buy_type', '{"type": "color", "count": 3}'],
+        ['Рамочный мастер', 'Купите 3 рамки', 400, 'buy_type', '{"type": "border", "count": 3}'],
+        
+        // ===== СПЕЦИАЛЬНЫЕ ЗАДАНИЯ =====
+        ['Переписыватель', 'Используйте 3 раза переписывание работы', 500, 'immunity_count', '{"count": 3}'],
+        ['Диджей', 'Закажите 3 песни на перемене', 400, 'bell_count', '{"count": 3}'],
+        ['Топ ученик', 'Попадите в топ-10 лидеров', 600, 'leaderboard_top', '{"position": 10}'],
+        ['Лучший из лучших', 'Станьте лидером месяца', 1000, 'monthly_leader', '{}'],
+        
+        // ===== ИВЕНТОВЫЕ ЗАДАНИЯ =====
+        ['🏆 Чемпион', 'Получите титул', 500, 'earn_title', '{}'],
+        ['🎯 Снайпер', 'Получите 5 пятерок подряд', 600, 'streak_grades', '{"grade": 5, "count": 5}'],
+        ['💫 Счастливчик', 'Накопите 777 баллов', 777, 'balance_reach', '{"amount": 777}']
       ];
       defaultTasks.forEach(task => {
         db.run('INSERT INTO progress_tasks (name, description, xp_reward, task_type, task_data) VALUES (?, ?, ?, ?, ?)', task);
@@ -1428,6 +1551,82 @@ app.post('/api/progress/task/:taskId', auth, checkRole('student'), (req, res) =>
     level: newLevel, 
     levelUp,
     reward: levelUp ? nextLevel.reward : null
+  });
+});
+
+// Try to complete a task (checks if conditions are met)
+app.post('/api/progress/complete-task/:taskId', auth, checkRole('student'), (req, res) => {
+  const taskId = parseInt(req.params.taskId);
+  const task = dbGet('SELECT * FROM progress_tasks WHERE id = ?', [taskId]);
+  
+  if (!task) {
+    return res.status(404).json({ error: 'Задание не найдено' });
+  }
+  
+  let progress = dbGet('SELECT * FROM user_progress WHERE user_id = ?', [req.user.id]);
+  if (!progress) {
+    dbRun('INSERT INTO user_progress (user_id) VALUES (?)', [req.user.id]);
+    progress = { user_id: req.user.id, xp: 0, level: 1, completed_tasks: '[]' };
+  }
+  
+  const completedTasks = JSON.parse(progress.completed_tasks || '[]');
+  if (completedTasks.includes(taskId)) {
+    return res.status(400).json({ error: 'Задание уже выполнено', message: 'Задание уже выполнено!' });
+  }
+  
+  const taskData = JSON.parse(task.task_data || '{}');
+  let canComplete = false;
+  
+  // Check task conditions
+  switch (task.task_type) {
+    case 'daily_login':
+      canComplete = true; // Уже залогинился
+      break;
+    case 'balance_reach':
+      canComplete = req.user.balance >= (taskData.amount || 0);
+      break;
+    case 'level_reach':
+      canComplete = progress.level >= (taskData.level || 1);
+      break;
+    case 'shop_purchase':
+    case 'shop_purchases':
+      const purchases = dbAll('SELECT COUNT(*) as count FROM user_purchases WHERE user_id = ?', [req.user.id]);
+      canComplete = (purchases[0]?.count || 0) >= (taskData.count || 1);
+      break;
+    default:
+      canComplete = false;
+  }
+  
+  if (!canComplete) {
+    return res.json({ success: false, message: `Сначала выполни условие: ${task.description}` });
+  }
+  
+  // Complete the task
+  completedTasks.push(taskId);
+  const newXp = progress.xp + task.xp_reward;
+  
+  // Check level up
+  let newLevel = progress.level;
+  let levelUp = false;
+  const nextLevel = dbGet('SELECT * FROM progress_levels WHERE level = ?', [progress.level + 1]);
+  
+  if (nextLevel && newXp >= nextLevel.required_xp) {
+    newLevel = progress.level + 1;
+    levelUp = true;
+  }
+  
+  dbRun(`
+    UPDATE user_progress 
+    SET xp = ?, level = ?, completed_tasks = ?, updated_at = datetime('now')
+    WHERE user_id = ?
+  `, [newXp, newLevel, JSON.stringify(completedTasks), req.user.id]);
+  
+  res.json({ 
+    success: true, 
+    xp: newXp, 
+    level: newLevel, 
+    levelUp,
+    message: `+${task.xp_reward} XP!`
   });
 });
 
