@@ -1754,14 +1754,15 @@
 
     function getTeacherDashboard() {
       return `
-        <div class="balance-display">
+        <div class="balance-display" style="cursor: pointer;" onclick="showTeacherProfileModal()">
           <div class="label">Ваш предмет</div>
           <div class="amount" style="font-size: 36px;">${currentUser.subject || 'Не указан'}</div>
         </div>
         
-        <div class="balance-display">
+        <div class="balance-display" style="cursor: pointer;" onclick="showTeacherProfileModal()">
           <div class="label">Ваши классы</div>
           <div class="amount" style="font-size: 24px;">${currentUser.teacher_classes || 'Не указаны'}</div>
+          <div style="margin-top: 10px; font-size: 14px; opacity: 0.8;">👤 Нажмите для просмотра профиля</div>
         </div>
         
         <div class="stats-grid" id="stats"></div>
@@ -1769,11 +1770,240 @@
         <div class="nav">
           <button class="btn btn-success" onclick="showTeacherRequests()">📋 Заявки учеников</button>
           <button class="btn" onclick="showTeacherAward()">➕ Начислить баллы</button>
-          <button class="btn" onclick="showProfileSection()">👤 Профиль</button>
+          <button class="btn" onclick="showTeacherProfileModal()">👤 Профиль</button>
         </div>
 
         <div id="teacher-content"></div>
+        
+        <!-- Teacher Profile Modal -->
+        <div id="teacher-profile-modal" class="modal hidden">
+          <div class="modal-content" style="max-width: 600px;">
+            <div id="teacher-profile-content">
+              Загрузка...
+            </div>
+            <div class="modal-buttons">
+              <button class="btn btn-secondary" onclick="closeModal('teacher-profile-modal')">Закрыть</button>
+            </div>
+          </div>
+        </div>
       `;
+    }
+
+    function showTeacherProfileModal() {
+      document.getElementById('teacher-profile-modal').classList.remove('hidden');
+      loadTeacherProfile();
+    }
+
+    async function loadTeacherProfile() {
+      const content = document.getElementById('teacher-profile-content');
+      content.innerHTML = '<p style="text-align: center;">Загрузка...</p>';
+      
+      try {
+        const res = await fetch(`/api/profile/${currentUser.id}`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const profile = await res.json();
+        
+        const profileColor = profile.profile_color || '#667eea';
+        
+        content.innerHTML = `
+          <div style="text-align: center; padding: 20px;">
+            <div style="width: 100px; height: 100px; background: linear-gradient(135deg, ${profileColor} 0%, ${adjustColor(profileColor, -30)} 100%); border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 48px; color: white; ${profile.profile_border ? getBorderStyle(profile.profile_border) : ''}">
+              👨‍🏫
+            </div>
+            <h2 style="margin-bottom: 10px;">${profile.username}</h2>
+            <p style="color: #666; font-size: 16px; margin-bottom: 5px;">Учитель</p>
+            ${profile.title ? `<p style="margin-top: 15px; font-size: 18px;">🏆 ${profile.title}</p>` : ''}
+          </div>
+          
+          <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+            <h4 style="margin-bottom: 10px;">📊 Информация</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <p><strong>ID:</strong> ${profile.id}</p>
+              <p><strong>Предмет:</strong> ${profile.subject || 'Не указан'}</p>
+              <p><strong>Классы:</strong> ${profile.teacher_classes || 'Не указаны'}</p>
+            </div>
+          </div>
+          
+          <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+            <h4 style="margin-bottom: 15px;">🎨 Настройки профиля</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+              <div>
+                <div class="form-group">
+                  <label>Цвет профиля:</label>
+                  <input type="color" id="teacher-profile-color" value="${profileColor}" style="width: 100%; height: 50px; border: none; cursor: pointer;">
+                </div>
+                <button class="btn btn-success" onclick="updateTeacherProfileColor()" style="width: 100%;">Сохранить цвет</button>
+              </div>
+              <div>
+                <h5 style="margin-bottom: 10px;">🖼️ Рамка профиля</h5>
+                <div id="teacher-border-select" style="display: flex; flex-wrap: wrap; gap: 10px;">
+                  Загрузка...
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
+            <h4 style="margin-bottom: 15px;">🔐 Смена пароля</h4>
+            <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px;">
+              <div class="form-group">
+                <input type="password" id="teacher-current-password" placeholder="Текущий пароль" style="width: 100%;">
+              </div>
+              <div class="form-group">
+                <input type="password" id="teacher-new-password" placeholder="Новый пароль" style="width: 100%;">
+              </div>
+              <div class="form-group">
+                <input type="password" id="teacher-confirm-password" placeholder="Повторите пароль" style="width: 100%;">
+              </div>
+            </div>
+            <button class="btn btn-success" onclick="changeTeacherPassword()">Изменить пароль</button>
+          </div>
+        `;
+        
+        // Load available borders
+        loadTeacherBorders(profile);
+      } catch (err) {
+        content.innerHTML = '<p style="color: #dc3545; text-align: center;">Ошибка загрузки профиля</p>';
+      }
+    }
+
+    async function loadTeacherBorders(profile) {
+      try {
+        const res = await fetch('/api/shop', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const items = await res.json();
+        const borders = items.filter(i => i.type === 'border');
+        
+        const container = document.getElementById('teacher-border-select');
+        if (borders.length === 0) {
+          container.innerHTML = '<p style="color: #666;">Нет доступных рамок</p>';
+          return;
+        }
+        
+        container.innerHTML = borders.map(b => `
+          <div style="background: ${profile.profile_border === b.value ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${profile.profile_border === b.value ? '#28a745' : 'transparent'};" 
+               onclick="selectTeacherBorder('${b.value}', ${b.id}, ${b.purchased})">
+            <div style="font-size: 24px;">${b.icon}</div>
+            <div style="font-size: 12px;">${b.name}</div>
+            ${!b.purchased ? `<div style="font-size: 10px; color: #667eea;">${b.price} баллов</div>` : ''}
+          </div>
+        `).join('');
+      } catch (err) {
+        console.error('Error loading borders:', err);
+      }
+    }
+
+    async function selectTeacherBorder(borderValue, itemId, purchased) {
+      if (!purchased) {
+        if (!confirm(`Купить эту рамку?`)) return;
+        try {
+          const buyRes = await fetch(`/api/shop/buy/${itemId}`, {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${token}` }
+          });
+          const buyData = await buyRes.json();
+          if (!buyRes.ok) {
+            alert(buyData.error);
+            return;
+          }
+          alert(buyData.message);
+        } catch (err) {
+          alert('Ошибка при покупке');
+          return;
+        }
+      }
+      
+      try {
+        const res = await fetch('/api/profile/border', {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ border: borderValue })
+        });
+        const data = await res.json();
+        if (res.ok) {
+          alert('Рамка установлена!');
+          currentUser.profile_border = borderValue;
+          loadTeacherProfile();
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при установке рамки');
+      }
+    }
+
+    async function updateTeacherProfileColor() {
+      const color = document.getElementById('teacher-profile-color').value;
+      
+      try {
+        const res = await fetch('/api/profile/color', {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ color })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          currentUser.profile_color = color;
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при обновлении профиля');
+      }
+    }
+
+    async function changeTeacherPassword() {
+      const currentPassword = document.getElementById('teacher-current-password').value;
+      const newPassword = document.getElementById('teacher-new-password').value;
+      const confirmPassword = document.getElementById('teacher-confirm-password').value;
+      
+      if (!currentPassword || !newPassword || !confirmPassword) {
+        alert('Заполните все поля');
+        return;
+      }
+      
+      if (newPassword !== confirmPassword) {
+        alert('Новые пароли не совпадают');
+        return;
+      }
+      
+      if (newPassword.length < 4) {
+        alert('Пароль должен быть минимум 4 символа');
+        return;
+      }
+      
+      try {
+        const res = await fetch('/api/profile/password', {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ currentPassword, newPassword })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          document.getElementById('teacher-current-password').value = '';
+          document.getElementById('teacher-new-password').value = '';
+          document.getElementById('teacher-confirm-password').value = '';
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при смене пароля');
+      }
     }
 
     function showTeacherRequests() {

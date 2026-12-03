@@ -1220,6 +1220,18 @@ app.post('/api/profile/color', auth, (req, res) => {
   res.json({ success: true, message: 'Цвет профиля обновлен' });
 });
 
+// Update profile border
+app.post('/api/profile/border', auth, (req, res) => {
+  const { border } = req.body;
+  
+  if (!border) {
+    return res.status(400).json({ error: 'Укажите рамку' });
+  }
+  
+  dbRun('UPDATE users SET profile_border = ? WHERE id = ?', [border, req.user.id]);
+  res.json({ success: true, message: 'Рамка профиля обновлена' });
+});
+
 // Change password
 app.post('/api/profile/password', auth, (req, res) => {
   const { currentPassword, newPassword } = req.body;
