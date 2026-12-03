@@ -1087,75 +1087,10 @@
           showNotification(`+${xpReward} XP за выполнение задания!`, '🎉');
           showProgressPass();
         } else {
-          // Если задание не может быть выполнено автоматически, показываем информацию
           showNotification(data.message || 'Выполни условие задания', '📋');
         }
       } catch (err) {
         console.error('Error claiming task:', err);
-      }
-    }
-              ${progress.level === 100 ? 
-                '<div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); border-radius: 10px; color: #1a1a2e; font-weight: bold;">🏆 ВЫ ДОСТИГЛИ МАКСИМАЛЬНОГО УРОВНЯ! 🏆</div>' : 
-                `<div style="margin-top: 15px; opacity: 0.8;">До следующего уровня: ${nextLevelData ? (nextLevelData.required_xp - progress.xp) : 0} XP</div>`
-              }
-            </div>
-          </div>
-          
-          <div class="card">
-            <h3 style="display: flex; justify-content: space-between; align-items: center;">
-              <span>📋 Задания</span>
-              <span style="font-size: 14px; color: #667eea;">${completedTasks.length}/${tasks.length} выполнено</span>
-            </h3>
-            <div style="display: grid; gap: 10px;">
-              ${tasks.map(task => {
-                const isCompleted = completedTasks.includes(task.id);
-                return `
-                  <div class="level-card" style="background: ${isCompleted ? 'linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%)' : 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'}; padding: 15px; border-radius: 15px; border-left: 4px solid ${isCompleted ? '#28a745' : '#667eea'}; position: relative; overflow: hidden;">
-                    ${isCompleted ? '<div style="position: absolute; top: 5px; right: 10px; color: #28a745; font-size: 20px;">✓</div>' : ''}
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
-                      <div>
-                        <div style="font-weight: bold; font-size: 16px;">${task.name}</div>
-                        <div style="color: #666; font-size: 13px; margin-top: 5px;">${task.description}</div>
-                      </div>
-                      <div style="text-align: right; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: bold; font-size: 18px;">
-                        +${task.xp_reward} XP
-                      </div>
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-          
-          <div class="card">
-            <h3 style="margin-bottom: 20px;">🏆 Уровни и награды</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; max-height: 500px; overflow-y: auto; padding: 10px;">
-              ${levels.map(l => {
-                const reward = getLevelReward(l.level);
-                const isCurrent = l.level === progress.level;
-                const isPassed = l.level < progress.level;
-                return `
-                  <div class="level-card ${isCurrent ? 'current-level' : ''}" style="
-                    background: ${isCurrent ? 'linear-gradient(135deg, #ffd700 0%, #ffed4e 100%)' : isPassed ? 'linear-gradient(135deg, #28a745 0%, #20c997 100%)' : 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'};
-                    padding: 15px 10px;
-                    border-radius: 15px;
-                    text-align: center;
-                    ${isCurrent ? 'box-shadow: 0 0 20px rgba(255,215,0,0.5);' : ''}
-                    ${reward.special ? 'grid-column: span 2; background: linear-gradient(135deg, #ffd700 0%, #ff6b6b 50%, #ffd700 100%);' : ''}
-                  ">
-                    <div style="font-size: ${reward.special ? '32px' : '24px'};">${reward.icon}</div>
-                    <div style="font-weight: bold; margin: 5px 0; color: ${isCurrent || isPassed || reward.special ? '#1a1a2e' : '#333'};">Ур. ${l.level}</div>
-                    <div style="font-size: 10px; color: ${isCurrent || isPassed || reward.special ? '#1a1a2e' : '#666'};">${reward.text}</div>
-                    ${isCurrent ? '<div style="font-size: 10px; margin-top: 5px; font-weight: bold;">⬅ ВЫ</div>' : ''}
-                    ${isPassed ? '<div style="font-size: 10px; margin-top: 5px;">✓</div>' : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        `;
-      } catch (err) {
-        content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки Прогресс Пасс</h3></div>';
       }
     }
 
