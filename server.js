@@ -48,6 +48,12 @@ async function initDatabase() {
     )
   `);
   
+  // Create indexes for better performance with 2000+ users
+  db.run(`CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_users_class ON users(class)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_users_balance ON users(balance DESC)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)`);
+  
   // Add teacher_classes column if it doesn't exist
   try {
     const columns = db.exec("PRAGMA table_info(users)");
@@ -73,6 +79,11 @@ async function initDatabase() {
     )
   `);
   
+  // Create indexes for transactions
+  db.run(`CREATE INDEX IF NOT EXISTS idx_transactions_to_user ON transactions(to_user_id)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_transactions_from_user ON transactions(from_user_id)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_transactions_created ON transactions(created_at DESC)`);
+  
   db.run(`
     CREATE TABLE IF NOT EXISTS requests (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -92,6 +103,11 @@ async function initDatabase() {
       FOREIGN KEY (processed_by) REFERENCES users(id)
     )
   `);
+  
+  // Create indexes for requests
+  db.run(`CREATE INDEX IF NOT EXISTS idx_requests_student ON requests(student_id)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_requests_status ON requests(status)`);
+  db.run(`CREATE INDEX IF NOT EXISTS idx_requests_teacher ON requests(teacher_id)`);
   
   // Add teacher_id column if it doesn't exist
   try {
@@ -546,10 +562,28 @@ app.post('/api/teacher/award', auth, checkRole('teacher', 'moderator', 'owner'),
   });
 });
 
-// Get all students (for teachers)
+// Get all students (for teachers) with pagination
 app.get('/api/students', auth, checkRole('teacher', 'moderator', 'owner'), (req, res) => {
-  const students = dbAll('SELECT id, username, balance, class FROM users WHERE role = ?', ['student']);
-  res.json(students);
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 50;
+  const offset = (page - 1) * limit;
+  
+  // Get total count
+  const countResult = dbGet("SELECT COUNT(*) as count FROM users WHERE role = 'student'");
+  const total = countResult?.count || 0;
+  
+  // Get paginated students
+  const students = dbAll('SELECT id, username, balance, class FROM users WHERE role = ? ORDER BY id LIMIT ? OFFSET ?', ['student', limit, offset]);
+  
+  res.json({
+    students,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit)
+    }
+  });
 });
 
 // Search students by name or ID
@@ -892,10 +926,41 @@ app.post('/api/teacher/requests/:id', auth, checkRole('teacher'), (req, res) => 
   });
 });
 
-// Get all users
+// Get all users with pagination
 app.get('/api/moderator/users', auth, checkRole('moderator', 'owner'), (req, res) => {
-  const users = dbAll('SELECT id, username, role, balance, class, subject, created_at FROM users ORDER BY created_at DESC');
-  res.json(users);
+  const page = parseInt(req.query.page) || 1;
+  const limit = parseInt(req.query.limit) || 100;
+  const offset = (page - 1) * limit;
+  const roleFilter = req.query.role;
+  
+  // Build query based on filters
+  let countQuery = "SELECT COUNT(*) as count FROM users WHERE 1=1";
+  let dataQuery = "SELECT id, username, role, balance, class, subject, created_at FROM users WHERE 1=1";
+  let params = [];
+  
+  if (roleFilter && ['student', 'teacher', 'moderator'].includes(roleFilter)) {
+    countQuery += " AND role = ?";
+    dataQuery += " AND role = ?";
+    params.push(roleFilter);
+  }
+  
+  // Get total count
+  const countResult = dbGet(countQuery, params);
+  const total = countResult?.count || 0;
+  
+  // Get paginated users
+  dataQuery += " ORDER BY created_at DESC LIMIT ? OFFSET ?";
+  const users = dbAll(dataQuery, [...params, limit, offset]);
+  
+  res.json({
+    users,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit)
+    }
+  });
 });
 
 // Add points to any user (moderators have infinite points)
@@ -949,6 +1014,24 @@ app.post('/api/student/profile/color', auth, checkRole('student'), (req, res) =>
   dbRun('UPDATE users SET profile_color = ? WHERE id = ?', [color, req.user.id]);
   
   res.json({ success: true, message: 'Цвет профиля обновлен' });
+});
+
+// Update profile border
+app.post('/api/student/profile/border', auth, checkRole('student'), (req, res) => {
+  const { border } = req.body;
+  
+  dbRun('UPDATE users SET profile_border = ? WHERE id = ?', [border || null, req.user.id]);
+  
+  res.json({ success: true, message: 'Рамка профиля обновлена' });
+});
+
+// Update profile background
+app.post('/api/student/profile/background', auth, checkRole('student'), (req, res) => {
+  const { background } = req.body;
+  
+  dbRun('UPDATE users SET profile_background = ? WHERE id = ?', [background || null, req.user.id]);
+  
+  res.json({ success: true, message: 'Фон профиля обновлен' });
 });
 
 // Set user title (moderator only)
@@ -1525,6 +1608,80 @@ app.get('/api/owner/export-users', auth, checkRole('owner'), (req, res) => {
   // Generate new random passwords for export
   const usersWithPasswords = users.map(u => {
     const newPassword = Math.random().toString(36).substring(2, 10);
+    const hashedPassword = bcrypt.hashSync(newPassword, 10);
+    dbRun('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, u.id]);
+    return { ...u, password: newPassword };
+  });
+  
+  res.json(usersWithPasswords);
+});
+
+// Reset database IDs (reindex) - owner only
+app.post('/api/owner/reset-ids', auth, checkRole('owner'), (req, res) => {
+  try {
+    // Create new tables with clean IDs
+    db.run(`
+      CREATE TABLE IF NOT EXISTS users_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        role TEXT NOT NULL,
+        balance INTEGER DEFAULT 0,
+        class TEXT,
+        subject TEXT,
+        teacher_classes TEXT,
+        profile_color TEXT DEFAULT '#667eea',
+        profile_badges TEXT DEFAULT '[]',
+        title TEXT,
+        xp INTEGER DEFAULT 0,
+        level INTEGER DEFAULT 1,
+        profile_border TEXT,
+        profile_background TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+    
+    // Copy users with new sequential IDs
+    db.run(`
+      INSERT INTO users_new (username, password, role, balance, class, subject, teacher_classes, profile_color, profile_badges, title, xp, level, profile_border, profile_background, created_at)
+      SELECT username, password, role, balance, class, subject, teacher_classes, profile_color, profile_badges, title, xp, level, profile_border, profile_background, created_at
+      FROM users
+      ORDER BY 
+        CASE 
+          WHEN role = 'owner' THEN 0
+          WHEN role = 'moderator' THEN 1
+          WHEN role = 'teacher' THEN 2
+          WHEN role = 'student' THEN 3
+          ELSE 4
+        END,
+        id
+    `);
+    
+    // Drop old tables
+    db.run('DROP TABLE users');
+    db.run('ALTER TABLE users_new RENAME TO users');
+    
+    // Recreate indexes
+    db.run('CREATE INDEX IF NOT EXISTS idx_users_role ON users(role)');
+    db.run('CREATE INDEX IF NOT EXISTS idx_users_class ON users(class)');
+    db.run('CREATE INDEX IF NOT EXISTS idx_users_balance ON users(balance DESC)');
+    db.run('CREATE INDEX IF NOT EXISTS idx_users_username ON users(username)');
+    
+    // Clear transactions and requests (they reference old IDs)
+    db.run('DELETE FROM transactions');
+    db.run('DELETE FROM requests');
+    db.run('DELETE FROM grade_awards');
+    db.run('DELETE FROM user_purchases');
+    db.run('DELETE FROM user_progress');
+    
+    saveDatabase();
+    
+    res.json({ success: true, message: 'ID базы данных сброшены. Пользователи перенумерованы.' });
+  } catch (err) {
+    console.error('Error resetting IDs:', err);
+    res.status(500).json({ error: 'Ошибка при сбросе ID: ' + err.message });
+  }
+});
     const hashedPassword = bcrypt.hashSync(newPassword, 10);
     dbRun('UPDATE users SET password = ? WHERE id = ?', [hashedPassword, u.id]);
     return { ...u, password: newPassword };
