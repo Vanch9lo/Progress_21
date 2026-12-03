@@ -1882,8 +1882,3 @@ app.post('/api/owner/reset-ids', auth, checkRole('owner'), (req, res) => {
   }
 });
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`🚀 Сервер запущен на http://localhost:${PORT}`);
-  console.log('📚 Школьная система баллов готова к работе!');
-});
