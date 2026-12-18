@@ -1,11 +1,14 @@
 {
-  "name": "school-points-system",
+  "name": "progress-school",
   "version": "1.0.0",
-  "description": "Школьная система баллов",
+  "description": "Прогресс - школьная система баллов для 21 школы Калининграда",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=16.0.0"
   },
   "dependencies": {
     "express": "^4.18.2",
