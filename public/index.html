@@ -3,7 +3,31 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Школьная система баллов</title>
+  <title>Прогресс - Школьная система баллов</title>
+  <meta name="description" content="Прогресс - школьная система баллов для учеников 21 школы Калининграда. Зарабатывайте баллы, получайте награды, прокачивайте уровень!">
+  <meta name="keywords" content="Прогресс, прогресс, 21 школа, школа 21, Калининград, калининград, школьные баллы, система баллов, школьная система, ученики, награды, уровни, прогресс пасс">
+  <meta name="author" content="21 школа Калининград">
+  <meta name="robots" content="index, follow">
+  <meta property="og:title" content="Прогресс - Школьная система баллов">
+  <meta property="og:description" content="Зарабатывайте баллы за оценки, получайте награды и прокачивайте свой уровень!">
+  <meta property="og:type" content="website">
+  <meta name="yandex-verification" content="ВАШ_КОД_ВЕРИФИКАЦИИ">
+  <!-- Yandex.Metrika counter -->
+  <script type="text/javascript">
+    (function(m,e,t,r,i,k,a){m[i]=m[i]||function(){(m[i].a=m[i].a||[]).push(arguments)};
+    m[i].l=1*new Date();
+    for (var j = 0; j < document.scripts.length; j++) {if (document.scripts[j].src === r) { return; }}
+    k=e.createElement(t),a=e.getElementsByTagName(t)[0],k.async=1,k.src=r,a.parentNode.insertBefore(k,a)})
+    (window, document, "script", "https://mc.yandex.ru/metrika/tag.js", "ym");
+    ym(ВАШ_ID_СЧЕТЧИКА, "init", {
+      clickmap:true,
+      trackLinks:true,
+      accurateTrackBounce:true,
+      webvisor:true
+    });
+  </script>
+  <noscript><div><img src="https://mc.yandex.ru/watch/ВАШ_ID_СЧЕТЧИКА" style="position:absolute; left:-9999px;" alt="" /></div></noscript>
+  <!-- /Yandex.Metrika counter -->
   <style>
     * {
       margin: 0;
@@ -451,6 +475,31 @@
         padding: 20px;
       }
     }
+
+    /* Border animations */
+    @keyframes fire-glow {
+      from { box-shadow: 0 0 20px #ff4500, 0 0 40px #ff6600; }
+      to { box-shadow: 0 0 30px #ff6600, 0 0 60px #ff4500; }
+    }
+
+    @keyframes neon-pulse {
+      from { box-shadow: 0 0 20px #39ff14, 0 0 40px #7fff00; }
+      to { box-shadow: 0 0 30px #7fff00, 0 0 60px #39ff14; }
+    }
+
+    @keyframes rainbow-border {
+      0% { border-color: red; }
+      16% { border-color: orange; }
+      33% { border-color: yellow; }
+      50% { border-color: green; }
+      66% { border-color: blue; }
+      100% { border-color: violet; }
+    }
+
+    @keyframes lightning-flash {
+      0%, 100% { box-shadow: 0 0 20px #ffff00, 0 0 40px #ffd700; }
+      50% { box-shadow: 0 0 40px #ffff00, 0 0 80px #ffd700; }
+    }
   </style>
 </head>
 <body>
@@ -844,6 +893,13 @@
               </div>
             </div>
             
+            <div style="margin-bottom: 20px;">
+              <h4 style="margin-bottom: 10px;">🏆 Мои титулы</h4>
+              <div id="title-select" style="display: flex; flex-wrap: wrap; gap: 10px;">
+                Загрузка...
+              </div>
+            </div>
+            
             <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
               <h4 style="margin-bottom: 10px;">📊 Статистика</h4>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
@@ -867,7 +923,7 @@
                   <input type="password" id="student-confirm-password" placeholder="Повторите пароль" style="width: 100%;">
                 </div>
               </div>
-              <button class="btn btn-success" onclick="changeStudentPassword()">Изменить пароль</button>
+              <button class="btn btn-success" onclick="changePassword()">Изменить пароль</button>
             </div>
             
             <div class="modal-buttons">
@@ -920,88 +976,63 @@
           Math.min(100, ((progress.xp - currentLevelData.required_xp) / (nextLevelData.required_xp - currentLevelData.required_xp)) * 100) : 100;
         
         const completedTasks = JSON.parse(progress.completed_tasks || '[]');
+        const claimedLevels = JSON.parse(progress.claimed_levels || '[]');
         
         content.innerHTML = `
           <style>
-            @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+            @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.02); } }
             @keyframes shimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
-            @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
-            @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
-            @keyframes slideOut { from { transform: translateX(0); opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
-            .level-card { transition: all 0.3s; }
-            .level-card:hover { transform: translateY(-5px); box-shadow: 0 10px 30px rgba(0,0,0,0.2); }
-            .current-level { animation: pulse 2s infinite; }
-            .progress-bar-animated { 
-              background: linear-gradient(90deg, #ffd700, #ffed4e, #ffd700);
-              background-size: 200% 100%;
-              animation: shimmer 2s infinite;
-            }
-            .notification {
-              position: fixed;
-              top: 20px;
-              right: 20px;
-              background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
-              color: white;
-              padding: 15px 25px;
-              border-radius: 15px;
-              box-shadow: 0 10px 30px rgba(0,0,0,0.3);
-              z-index: 10000;
-              animation: slideIn 0.5s ease-out;
-            }
-            .notification.hiding { animation: slideOut 0.5s ease-in forwards; }
+            @keyframes glow { 0%, 100% { box-shadow: 0 0 20px rgba(255,215,0,0.3); } 50% { box-shadow: 0 0 40px rgba(255,215,0,0.6); } }
+            @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+            .reward-card { transition: all 0.3s ease; }
+            .reward-card:hover { transform: translateY(-3px) scale(1.02); }
+            .reward-card.claimable { animation: pulse 2s infinite, glow 2s infinite; cursor: pointer; }
+            .progress-fill { background: linear-gradient(90deg, #ffd700, #ffed4e, #ffd700); background-size: 200% 100%; animation: shimmer 2s infinite; }
           </style>
           
-          <div class="card" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); color: white; position: relative; overflow: hidden;">
-            <div style="position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; background: radial-gradient(circle, rgba(102,126,234,0.1) 0%, transparent 50%); animation: float 6s ease-in-out infinite;"></div>
-            <div style="position: relative; z-index: 1; text-align: center; padding: 20px;">
-              <div style="font-size: 16px; opacity: 0.8; letter-spacing: 3px; text-transform: uppercase;">Прогресс Пасс</div>
-              <div style="font-size: 72px; font-weight: bold; margin: 10px 0; text-shadow: 0 0 30px rgba(255,215,0,0.5);">
-                ${progress.level === 100 ? '👑' : '🎯'} ${progress.level}
-              </div>
-              
-              <div style="background: rgba(255,255,255,0.1); border-radius: 15px; height: 35px; overflow: hidden; margin: 20px auto; max-width: 400px; position: relative;">
-                <div class="progress-bar-animated" style="height: 100%; width: ${progressPercent}%; border-radius: 15px; position: relative;">
-                  <div style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent); background-size: 200% 100%; animation: shimmer 1.5s infinite;"></div>
-                </div>
-                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 13px; font-weight: bold; text-shadow: 0 1px 3px rgba(0,0,0,0.5);">
-                  ${progress.xp} / ${nextLevelData ? nextLevelData.required_xp : 'MAX'} XP
-                </div>
-              </div>
-              
-              <div style="display: flex; justify-content: center; gap: 30px; margin-top: 15px; font-size: 14px;">
-                <div><span style="opacity: 0.7;">Всего XP:</span> <strong>${progress.xp}</strong></div>
-                <div><span style="opacity: 0.7;">До след. уровня:</span> <strong>${nextLevelData ? (nextLevelData.required_xp - progress.xp) : 0}</strong></div>
-              </div>
-              
-              ${progress.level === 100 ? 
-                '<div style="margin-top: 20px; padding: 15px; background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%); border-radius: 10px; color: #1a1a2e; font-weight: bold;">🏆 ВЫ ДОСТИГЛИ МАКСИМАЛЬНОГО УРОВНЯ! 🏆</div>' : 
-                ''
-              }
+          <!-- Главный блок с уровнем -->
+          <div class="card" style="background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%); color: white; border-radius: 20px; padding: 30px; text-align: center;">
+            <div style="font-size: 14px; opacity: 0.7; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 10px;">УРОВЕНЬ</div>
+            <div style="font-size: 80px; font-weight: 900; line-height: 1; background: linear-gradient(135deg, #ffd700, #ff6b6b); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
+              ${progress.level}
+            </div>
+            ${progress.level === 100 ? '<div style="font-size: 24px; margin-top: 10px;">👑 ЛЕГЕНДА</div>' : ''}
+            
+            <!-- Прогресс бар -->
+            <div style="background: rgba(255,255,255,0.1); border-radius: 20px; height: 30px; overflow: hidden; margin: 25px auto; max-width: 500px;">
+              <div class="progress-fill" style="height: 100%; width: ${progressPercent}%; border-radius: 20px;"></div>
+            </div>
+            <div style="font-size: 14px; opacity: 0.8;">
+              ${progress.xp} очков ${nextLevelData ? `→ ${nextLevelData.required_xp} очков` : '(МАКС)'}
             </div>
           </div>
           
-          <div class="card">
-            <h3 style="display: flex; justify-content: space-between; align-items: center;">
-              <span>📋 Задания</span>
-              <span style="font-size: 14px; color: #667eea;">${completedTasks.length}/${tasks.length} выполнено</span>
-            </h3>
-            <div style="display: grid; gap: 10px; max-height: 400px; overflow-y: auto;">
+          <!-- Задания -->
+          <div class="card" style="border-radius: 20px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+              <h3 style="margin: 0;">📋 Задания</h3>
+              <span style="background: linear-gradient(135deg, #667eea, #764ba2); color: white; padding: 5px 15px; border-radius: 20px; font-size: 14px;">
+                ${completedTasks.length}/${tasks.length}
+              </span>
+            </div>
+            <div style="display: grid; gap: 12px; max-height: 350px; overflow-y: auto;">
               ${tasks.map(task => {
                 const isCompleted = completedTasks.includes(task.id);
                 return `
-                  <div class="level-card" style="background: ${isCompleted ? 'linear-gradient(135deg, #d4edda 0%, #c3e6cb 100%)' : 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)'}; padding: 15px; border-radius: 15px; border-left: 4px solid ${isCompleted ? '#28a745' : '#667eea'}; position: relative; overflow: hidden; cursor: pointer;" 
-                       onclick="claimTaskReward(${task.id}, ${isCompleted}, ${task.xp_reward})">
-                    ${isCompleted ? '<div style="position: absolute; top: 5px; right: 10px; color: #28a745; font-size: 20px;">✓</div>' : ''}
+                  <div onclick="claimTaskReward(${task.id}, ${isCompleted}, ${task.xp_reward})" 
+                       style="background: ${isCompleted ? 'linear-gradient(135deg, #d4edda, #c3e6cb)' : 'linear-gradient(135deg, #fff, #f8f9fa)'}; 
+                              padding: 18px; border-radius: 15px; border-left: 5px solid ${isCompleted ? '#28a745' : '#667eea'}; 
+                              cursor: ${isCompleted ? 'default' : 'pointer'}; transition: all 0.2s;
+                              ${!isCompleted ? 'hover:transform: translateX(5px);' : ''}">
                     <div style="display: flex; justify-content: space-between; align-items: center;">
                       <div style="flex: 1;">
-                        <div style="font-weight: bold; font-size: 16px;">${task.name}</div>
-                        <div style="color: #666; font-size: 13px; margin-top: 5px;">${task.description}</div>
+                        <div style="font-weight: 600; font-size: 16px;">${task.name}</div>
+                        <div style="color: #666; font-size: 13px; margin-top: 4px;">${task.description}</div>
                       </div>
-                      <div style="text-align: center; min-width: 80px;">
-                        <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; font-weight: bold; font-size: 18px;">
-                          +${task.xp_reward} XP
-                        </div>
-                        ${!isCompleted ? '<div style="font-size: 10px; color: #28a745; margin-top: 3px;">Нажми для выполнения</div>' : ''}
+                      <div style="text-align: center; background: linear-gradient(135deg, #667eea, #764ba2); 
+                                  color: white; padding: 8px 16px; border-radius: 12px; min-width: 70px;">
+                        <div style="font-weight: bold;">+${task.xp_reward}</div>
+                        <div style="font-size: 10px; opacity: 0.8;">очков</div>
                       </div>
                     </div>
                   </div>
@@ -1010,43 +1041,44 @@
             </div>
           </div>
           
-          <div class="card">
-            <h3 style="margin-bottom: 20px;">🏆 Уровни и награды</h3>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; max-height: 400px; overflow-y: auto; padding: 5px;">
+          <!-- Награды уровней -->
+          <div class="card" style="border-radius: 20px;">
+            <h3 style="margin-bottom: 20px;">🎁 Награды</h3>
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 10px; max-height: 400px; overflow-y: auto;">
               ${levels.map(l => {
                 const isCurrent = l.level === progress.level;
                 const isPassed = l.level < progress.level;
-                const reward = l.reward || `${l.level * 5} XP`;
-                const isSpecial = l.level === 100 || l.level === 50 || l.level === 75 || l.level === 25;
+                const isClaimed = claimedLevels.includes(l.level);
+                const canClaim = isPassed && !isClaimed;
                 
-                let bgStyle = 'linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%)';
-                let textStyle = '#333';
+                let rewardIcon = '🎁';
+                let rewardColor = '#667eea';
+                if (l.reward_type === 'title') { rewardIcon = '🏆'; rewardColor = '#ffd700'; }
+                else if (l.reward_type === 'border') { rewardIcon = '🖼️'; rewardColor = '#9b59b6'; }
+                else if (l.reward_type === 'background') { rewardIcon = '🌌'; rewardColor = '#3498db'; }
+                else if (l.reward_type === 'effect') { rewardIcon = '✨'; rewardColor = '#e74c3c'; }
+                else if (l.reward_type === 'color') { rewardIcon = '🎨'; rewardColor = '#f39c12'; }
                 
-                if (isCurrent) {
-                  bgStyle = 'linear-gradient(135deg, #ffd700 0%, #ffed4e 100%)';
-                  textStyle = '#1a1a2e';
-                } else if (isPassed) {
-                  bgStyle = 'linear-gradient(135deg, #28a745 0%, #20c997 100%)';
-                  textStyle = '#fff';
-                } else if (isSpecial) {
-                  bgStyle = 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)';
-                  textStyle = '#fff';
+                // Показываем название награды
+                let rewardText = l.reward || 'Награда';
+                if (rewardText.length > 15) {
+                  rewardText = rewardText.substring(0, 15) + '...';
                 }
                 
                 return `
-                  <div class="level-card ${isCurrent ? 'current-level' : ''}" style="
-                    background: ${bgStyle};
-                    padding: 12px 8px;
-                    border-radius: 12px;
-                    text-align: center;
-                    ${isCurrent ? 'box-shadow: 0 0 20px rgba(255,215,0,0.5);' : ''}
-                    ${l.level === 100 ? 'grid-column: span 2;' : ''}
-                  ">
-                    <div style="font-size: ${isSpecial ? '20px' : '16px'};">${l.reward_type === 'title' ? '🏆' : l.reward_type === 'border' ? '🖼️' : l.reward_type === 'background' ? '🌌' : l.reward_type === 'points' ? '💰' : '✨'}</div>
-                    <div style="font-weight: bold; margin: 5px 0; color: ${textStyle}; font-size: 14px;">Ур. ${l.level}</div>
-                    <div style="font-size: 9px; color: ${isCurrent || isPassed ? (isCurrent ? '#1a1a2e' : 'rgba(255,255,255,0.8)') : '#666'}; line-height: 1.2;">${reward.split(' ').slice(0, 3).join(' ')}</div>
-                    ${isCurrent ? '<div style="font-size: 9px; margin-top: 3px; font-weight: bold;">⬅ ВЫ</div>' : ''}
-                    ${isPassed ? '<div style="font-size: 9px; margin-top: 3px;">✓</div>' : ''}
+                  <div class="reward-card ${canClaim ? 'claimable' : ''}" 
+                       ${canClaim ? `onclick="claimLevelReward(${l.level})"` : ''}
+                       style="background: ${isCurrent ? 'linear-gradient(135deg, #ffd700, #ff6b6b)' : isClaimed ? 'linear-gradient(135deg, #28a745, #20c997)' : canClaim ? 'linear-gradient(135deg, #667eea, #764ba2)' : 'linear-gradient(135deg, #f8f9fa, #e9ecef)'}; 
+                              padding: 15px 10px; border-radius: 15px; text-align: center;
+                              color: ${isCurrent || isClaimed || canClaim ? 'white' : '#333'};">
+                    <div style="font-size: 28px; margin-bottom: 5px;">${rewardIcon}</div>
+                    <div style="font-weight: bold; font-size: 18px;">${l.level}</div>
+                    <div style="font-size: 10px; opacity: 0.9; margin-top: 5px; line-height: 1.3;">
+                      ${rewardText}
+                    </div>
+                    ${canClaim ? '<div style="font-size: 11px; margin-top: 8px; background: rgba(255,255,255,0.2); padding: 3px 8px; border-radius: 10px;">Забрать!</div>' : ''}
+                    ${isClaimed ? '<div style="font-size: 11px; margin-top: 8px;">✓</div>' : ''}
+                    ${isCurrent ? '<div style="font-size: 10px; margin-top: 8px;">⬅ Вы</div>' : ''}
                   </div>
                 `;
               }).join('')}
@@ -1054,23 +1086,27 @@
           </div>
         `;
       } catch (err) {
-        content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки Прогресс Пасс</h3></div>';
+        content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки</h3></div>';
       }
     }
     
-    function showNotification(message, icon = '✅') {
-      const existing = document.querySelector('.notification');
-      if (existing) existing.remove();
-      
-      const notification = document.createElement('div');
-      notification.className = 'notification';
-      notification.innerHTML = `<span style="font-size: 24px; margin-right: 10px;">${icon}</span><span>${message}</span>`;
-      document.body.appendChild(notification);
-      
-      setTimeout(() => {
-        notification.classList.add('hiding');
-        setTimeout(() => notification.remove(), 500);
-      }, 3000);
+    async function claimLevelReward(level) {
+      try {
+        const res = await fetch('/api/progress/claim-level/' + level, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          alert(data.message);
+          showProgressPass();
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка');
+      }
     }
     
     async function claimTaskReward(taskId, isCompleted, xpReward) {
@@ -1084,10 +1120,10 @@
         const data = await res.json();
         
         if (res.ok) {
-          showNotification(`+${xpReward} XP за выполнение задания!`, '🎉');
+          alert(`+${xpReward} XP за выполнение задания!`);
           showProgressPass();
         } else {
-          showNotification(data.message || 'Выполни условие задания', '📋');
+          alert(data.message || 'Выполни условие задания');
         }
       } catch (err) {
         console.error('Error claiming task:', err);
@@ -1177,27 +1213,6 @@
             </div>
           </div>
           ` : ''}
-          
-          ${effects.length > 0 ? `
-          <div class="card" style="border: 2px solid #ffd700;">
-            <h3 style="color: #ffd700;">✨ Ивентовые эффекты (${effects.length})</h3>
-            <p style="color: #666; font-size: 12px; margin-bottom: 10px;">Особые эффекты для вашего профиля!</p>
-            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px;">
-              ${effects.map(item => `
-                <div style="background: ${item.purchased ? '#d4edda' : 'linear-gradient(135deg, #fff3cd 0%, #ffeeba 100%)'}; padding: 12px; border-radius: 10px; text-align: center; border: 2px solid ${item.purchased ? '#28a745' : '#ffd700'};">
-                  <div style="font-size: 32px; margin-bottom: 5px;">${item.icon}</div>
-                  <div style="font-weight: bold; font-size: 13px; margin-bottom: 3px;">${item.name}</div>
-                  <div style="color: #666; font-size: 11px;">${item.description || ''}</div>
-                  ${item.purchased ? 
-                    '<div style="color: #28a745; font-size: 12px; margin-top: 5px;">✓ Куплено</div>' : 
-                    `<div style="font-weight: bold; color: #ffd700; font-size: 14px; margin: 5px 0;">${isOwner ? '👑' : item.price + '₽'}</div>
-                    <button class="btn btn-success" style="width: 100%; font-size: 12px; padding: 6px;" onclick="buyItem(${item.id})">${isOwner ? 'Получить' : 'Купить'}</button>`
-                  }
-                </div>
-              `).join('')}
-            </div>
-          </div>
-          ` : ''}
         `;
       } catch (err) {
         content.innerHTML = '<div class="card"><h3>❌ Ошибка загрузки магазина</h3></div>';
@@ -1255,7 +1270,8 @@
           if (r.type === 'immunity') {
             details = `Предмет: ${r.subject || 'Не указан'}`;
           } else if (r.type === 'bell') {
-            details = r.media_url ? `<a href="${r.media_url}" target="_blank" style="color: #667eea;">🎵 ${r.subject || 'Песня'}</a>` : '🎵 Песня на перемене';
+            const songInfo = r.song_name ? `🎵 ${r.song_name}` : '🎵 Песня на перемене';
+            details = r.media_url ? `<a href="${r.media_url}" target="_blank" style="color: #667eea;">${songInfo}</a>` : songInfo;
           }
           return `
             <tr>
@@ -1313,48 +1329,155 @@
         });
         const items = await res.json();
         
-        // Load colors
+        // Load colors with default option
         const colors = items.filter(i => i.type === 'color');
         const colorContainer = document.getElementById('color-select');
-        colorContainer.innerHTML = colors.map(c => `
+        let colorHtml = `
+          <div style="background: ${!currentUser.profile_color || currentUser.profile_color === '#667eea' ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${!currentUser.profile_color || currentUser.profile_color === '#667eea' ? '#28a745' : 'transparent'}; min-width: 80px;" 
+               onclick="selectColor('#667eea', null, true)">
+            <div style="width: 30px; height: 30px; background: #667eea; border-radius: 5px; margin: 0 auto 5px; border: 2px solid #ddd;"></div>
+            <div style="font-size: 11px;">Стандарт</div>
+            <div style="font-size: 9px; color: #28a745;">Бесплатно</div>
+          </div>
+        `;
+        colorHtml += colors.map(c => `
           <div style="background: ${c.purchased ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${currentUser.profile_color === c.value ? '#667eea' : 'transparent'}; min-width: 80px;" 
                onclick="selectColor('${c.value}', ${c.id}, ${c.purchased})">
             <div style="width: 30px; height: 30px; background: ${c.value}; border-radius: 5px; margin: 0 auto 5px; border: 2px solid #ddd;"></div>
             <div style="font-size: 11px;">${c.name.split(' ')[0]}</div>
             ${!c.purchased ? `<div style="font-size: 10px; color: #667eea;">${c.price}₽</div>` : ''}
           </div>
-        `).join('') || '<p style="color: #666;">Нет доступных цветов</p>';
+        `).join('');
+        colorContainer.innerHTML = colorHtml;
         
-        // Load borders
+        // Load borders with default option
         const borders = items.filter(i => i.type === 'border');
         const borderContainer = document.getElementById('border-select');
-        borderContainer.innerHTML = borders.map(b => `
+        let borderHtml = `
+          <div style="background: ${!currentUser.profile_border ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${!currentUser.profile_border ? '#28a745' : 'transparent'}; min-width: 70px;" 
+               onclick="selectBorder('', null, true)">
+            <div style="font-size: 24px;">⬜</div>
+            <div style="font-size: 10px;">Стандарт</div>
+            <div style="font-size: 9px; color: #28a745;">Бесплатно</div>
+          </div>
+        `;
+        borderHtml += borders.map(b => `
           <div style="background: ${currentUser.profile_border === b.value ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${currentUser.profile_border === b.value ? '#28a745' : 'transparent'}; min-width: 70px;" 
                onclick="selectBorder('${b.value}', ${b.id}, ${b.purchased})">
             <div style="font-size: 24px;">${b.icon}</div>
             <div style="font-size: 10px;">${b.name.split(' ')[0]}</div>
             ${!b.purchased ? `<div style="font-size: 9px; color: #667eea;">${b.price}₽</div>` : ''}
           </div>
-        `).join('') || '<p style="color: #666;">Купите рамки в магазине</p>';
+        `).join('');
+        borderContainer.innerHTML = borderHtml || '<p style="color: #666;">Купите рамки в магазине</p>';
         
-        // Load backgrounds
+        // Load backgrounds with default option
         const backgrounds = items.filter(i => i.type === 'background');
         const bgContainer = document.getElementById('background-select');
-        bgContainer.innerHTML = backgrounds.map(bg => `
+        let bgHtml = `
+          <div style="background: ${!currentUser.profile_background ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${!currentUser.profile_background ? '#28a745' : 'transparent'}; min-width: 70px;" 
+               onclick="selectBackground('', null, true)">
+            <div style="font-size: 24px;">🎨</div>
+            <div style="font-size: 10px;">Стандарт</div>
+            <div style="font-size: 9px; color: #28a745;">Бесплатно</div>
+          </div>
+        `;
+        bgHtml += backgrounds.map(bg => `
           <div style="background: ${currentUser.profile_background === bg.value ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${currentUser.profile_background === bg.value ? '#28a745' : 'transparent'}; min-width: 70px;" 
                onclick="selectBackground('${bg.value}', ${bg.id}, ${bg.purchased})">
             <div style="font-size: 24px;">${bg.icon}</div>
             <div style="font-size: 10px;">${bg.name.split(' ')[0]}</div>
             ${!bg.purchased ? `<div style="font-size: 9px; color: #667eea;">${bg.price}₽</div>` : ''}
           </div>
-        `).join('') || '<p style="color: #666;">Купите фоны в магазине</p>';
+        `).join('');
+        bgContainer.innerHTML = bgHtml || '<p style="color: #666;">Купите фоны в магазине</p>';
+        
+        // Load titles
+        loadStudentTitles();
         
       } catch (err) {
         console.error('Error loading cosmetics:', err);
       }
     }
     
+    async function loadStudentTitles() {
+      try {
+        const res = await fetch('/api/student/titles', {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        const titles = await res.json();
+        
+        const container = document.getElementById('title-select');
+        
+        let html = `
+          <div style="background: ${!currentUser.title ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${!currentUser.title ? '#28a745' : 'transparent'}; min-width: 100px;" 
+               onclick="selectTitle('')">
+            <div style="font-size: 20px;">🚫</div>
+            <div style="font-size: 11px;">Без титула</div>
+          </div>
+        `;
+        
+        if (titles.length > 0) {
+          html += titles.map(t => `
+            <div style="background: ${currentUser.title === t.name ? '#d4edda' : '#f8f9fa'}; padding: 10px; border-radius: 10px; cursor: pointer; text-align: center; border: 2px solid ${currentUser.title === t.name ? '#28a745' : 'transparent'}; min-width: 100px;" 
+                 onclick="selectTitle('${t.name}')">
+              <div style="font-size: 20px;">${t.icon || '🏆'}</div>
+              <div style="font-size: 11px;">${t.name}</div>
+            </div>
+          `).join('');
+        }
+        
+        container.innerHTML = html;
+      } catch (err) {
+        console.error('Error loading titles:', err);
+        document.getElementById('title-select').innerHTML = '<p style="color: #666;">У вас пока нет титулов</p>';
+      }
+    }
+    
+    async function selectTitle(titleName) {
+      try {
+        const res = await fetch('/api/student/title', {
+          method: 'POST',
+          headers: { 
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ titleName })
+        });
+        const data = await res.json();
+        
+        if (res.ok) {
+          currentUser.title = titleName || null;
+          loadStudentTitles();
+          alert(data.message);
+        } else {
+          alert(data.error);
+        }
+      } catch (err) {
+        alert('Ошибка при установке титула');
+      }
+    }
+    
     async function selectColor(colorValue, itemId, purchased) {
+      // Стандартный цвет (itemId = null, purchased = true) - бесплатный
+      if (itemId === null && purchased === true) {
+        try {
+          await fetch('/api/student/profile/color', {
+            method: 'POST',
+            headers: { 
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ color: colorValue })
+          });
+          currentUser.profile_color = colorValue;
+          loadStudentCosmetics();
+        } catch (err) {
+          alert('Ошибка при установке цвета');
+        }
+        return;
+      }
+      
       if (!purchased) {
         if (!confirm(`Купить этот цвет за баллы?`)) return;
         await buyItem(itemId);
@@ -1379,6 +1502,25 @@
     }
     
     async function selectBorder(borderValue, itemId, purchased) {
+      // Стандартная рамка (itemId = null, purchased = true) - бесплатная
+      if (itemId === null && purchased === true) {
+        try {
+          await fetch('/api/student/profile/border', {
+            method: 'POST',
+            headers: { 
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ border: '' })
+          });
+          currentUser.profile_border = null;
+          loadStudentCosmetics();
+        } catch (err) {
+          alert('Ошибка при установке рамки');
+        }
+        return;
+      }
+      
       if (!purchased) {
         if (!confirm(`Купить эту рамку за баллы?`)) return;
         await buyItem(itemId);
@@ -1403,6 +1545,25 @@
     }
     
     async function selectBackground(bgValue, itemId, purchased) {
+      // Стандартный фон (itemId = null, purchased = true) - бесплатный
+      if (itemId === null && purchased === true) {
+        try {
+          await fetch('/api/student/profile/background', {
+            method: 'POST',
+            headers: { 
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ background: '' })
+          });
+          currentUser.profile_background = null;
+          loadStudentCosmetics();
+        } catch (err) {
+          alert('Ошибка при установке фона');
+        }
+        return;
+      }
+      
       if (!purchased) {
         if (!confirm(`Купить этот фон за баллы?`)) return;
         await buyItem(itemId);
@@ -1426,7 +1587,7 @@
       }
     }
 
-    async function selectColor(colorValue, itemId, purchased) {
+    async function changePassword() {
       const currentPassword = document.getElementById('student-current-password').value;
       const newPassword = document.getElementById('student-new-password').value;
       const confirmPassword = document.getElementById('student-confirm-password').value;
@@ -1657,17 +1818,23 @@
         const profileColor = user.profile_color || '#667eea';
         const roleIcon = user.role === 'student' ? '👨‍🎓' : user.role === 'teacher' ? '👨‍🏫' : user.role === 'moderator' ? '🛡️' : '👑';
         const roleName = user.role === 'student' ? 'Ученик' : user.role === 'teacher' ? 'Учитель' : user.role === 'moderator' ? 'Модератор' : 'Владелец';
+        const borderStyle = user.profile_border ? getBorderStyle(user.profile_border) : '';
+        const bgStyle = user.profile_background ? getBackgroundStyle(user.profile_background) : '';
         
         document.getElementById('student-profile-content').innerHTML = `
-          <div style="text-align: center; padding: 20px;">
-            <div style="width: 100px; height: 100px; background: ${profileColor}; border-radius: 50%; margin: 0 auto 20px; display: flex; align-items: center; justify-content: center; font-size: 48px; color: white;">
+          <div style="${bgStyle || `background: linear-gradient(135deg, ${profileColor} 0%, ${adjustColor(profileColor, -30)} 100%)`}; 
+                      padding: 30px; 
+                      border-radius: 15px; 
+                      color: white; 
+                      text-align: center; 
+                      margin-bottom: 20px;
+                      ${borderStyle}">
+            <div style="width: 80px; height: 80px; background: rgba(255,255,255,0.2); border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 40px;">
               ${roleIcon}
             </div>
             <h2 style="margin-bottom: 10px;">${user.username}</h2>
-            <p style="color: #666; font-size: 16px; margin-bottom: 5px;">${roleName}</p>
+            <p style="font-size: 16px; margin-bottom: 5px; opacity: 0.9;">${roleName}</p>
             ${user.title ? `<p style="margin-top: 15px; font-size: 18px;">🏆 ${user.title}</p>` : ''}
-            ${user.subject ? `<p style="color: #666;">Предмет: ${user.subject}</p>` : ''}
-            ${user.teacher_classes ? `<p style="color: #666;">Классы: ${user.teacher_classes}</p>` : ''}
           </div>
           
           <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #e0e0e0;">
@@ -1701,14 +1868,20 @@
         const student = await res.json();
         
         const profileColor = student.profile_color || '#667eea';
+        const borderStyle = student.profile_border ? getBorderStyle(student.profile_border) : '';
+        const bgStyle = student.profile_background ? getBackgroundStyle(student.profile_background) : '';
         
         document.getElementById('student-profile-content').innerHTML = `
-          <div style="background: linear-gradient(135deg, ${profileColor} 0%, ${adjustColor(profileColor, -30)} 100%); 
+          <div style="${bgStyle || `background: linear-gradient(135deg, ${profileColor} 0%, ${adjustColor(profileColor, -30)} 100%)`}; 
                       padding: 30px; 
                       border-radius: 15px; 
                       color: white; 
                       text-align: center; 
-                      margin-bottom: 20px;">
+                      margin-bottom: 20px;
+                      ${borderStyle}">
+            <div style="width: 80px; height: 80px; background: rgba(255,255,255,0.2); border-radius: 50%; margin: 0 auto 15px; display: flex; align-items: center; justify-content: center; font-size: 40px;">
+              👨🎓
+            </div>
             <div style="font-size: 32px; font-weight: bold;">${student.username}</div>
             ${student.title ? `<div style="font-size: 18px; margin-top: 10px; opacity: 0.95;">🏆 ${student.title}</div>` : ''}
           </div>
@@ -1789,6 +1962,40 @@
       const g = Math.min(255, Math.max(0, ((num >> 8) & 0x00FF) + amount));
       const b = Math.min(255, Math.max(0, (num & 0x0000FF) + amount));
       return '#' + (0x1000000 + (r << 16) + (g << 8) + b).toString(16).slice(1);
+    }
+
+    function getBorderStyle(borderType) {
+      const styles = {
+        'fire': 'border: 4px solid #ff4500; box-shadow: 0 0 20px #ff4500, 0 0 40px #ff6600; animation: fire-glow 1s ease-in-out infinite alternate;',
+        'ice': 'border: 4px solid #00bfff; box-shadow: 0 0 20px #00bfff, 0 0 40px #87ceeb;',
+        'gold': 'border: 4px solid #ffd700; box-shadow: 0 0 20px #ffd700, 0 0 40px #ffec8b;',
+        'neon': 'border: 4px solid #39ff14; box-shadow: 0 0 20px #39ff14, 0 0 40px #7fff00; animation: neon-pulse 0.5s ease-in-out infinite alternate;',
+        'rainbow': 'border: 4px solid; border-image: linear-gradient(45deg, red, orange, yellow, green, blue, violet) 1; animation: rainbow-border 3s linear infinite;',
+        'shattered': 'border: 4px dashed #9370db; box-shadow: 0 0 15px #9370db;',
+        'bubbles': 'border: 4px dotted #87ceeb; box-shadow: 0 0 15px #87ceeb;',
+        'lightning': 'border: 4px solid #ffff00; box-shadow: 0 0 20px #ffff00, 0 0 40px #ffd700; animation: lightning-flash 0.3s ease-in-out infinite;',
+        'flowers': 'border: 4px solid #ff69b4; box-shadow: 0 0 15px #ff69b4;',
+        'stars': 'border: 4px solid #fff; box-shadow: 0 0 20px #fff, 0 0 40px #ffd700;',
+        'pixel': 'border: 4px solid #00ff00; box-shadow: 2px 2px 0 #00ff00, -2px -2px 0 #00ff00;',
+        'royal': 'border: 6px double #ffd700; box-shadow: 0 0 30px #ffd700, inset 0 0 20px rgba(255,215,0,0.3);'
+      };
+      return styles[borderType] || '';
+    }
+
+    function getBackgroundStyle(bgType) {
+      const styles = {
+        'galaxy': 'background: linear-gradient(135deg, #0f0c29, #302b63, #24243e) !important;',
+        'neon': 'background: linear-gradient(135deg, #ff00ff, #00ffff) !important;',
+        'forest': 'background: linear-gradient(135deg, #134e5e, #71b280) !important;',
+        'ocean': 'background: linear-gradient(135deg, #0077be, #00a8cc, #00d4aa) !important;',
+        'sunset': 'background: linear-gradient(135deg, #ff7e5f, #feb47b) !important;',
+        'nightcity': 'background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460) !important;',
+        'mountains': 'background: linear-gradient(135deg, #2c3e50, #4ca1af) !important;',
+        'sakura': 'background: linear-gradient(135deg, #ffecd2, #fcb69f) !important;',
+        'abstract': 'background: linear-gradient(135deg, #667eea, #764ba2, #f093fb) !important;',
+        'matrix': 'background: linear-gradient(135deg, #000000, #003300, #001a00) !important;'
+      };
+      return styles[bgType] || '';
     }
 
     async function loadStudentBadges() {
@@ -2487,7 +2694,7 @@
             <label>Подтвердите новый пароль</label>
             <input type="password" id="confirm-password" placeholder="Повторите новый пароль">
           </div>
-          <button class="btn btn-success" onclick="changePassword()">Изменить пароль</button>
+          <button class="btn btn-success" onclick="changeModeratorPassword()">Изменить пароль</button>
         </div>
       `;
     }
@@ -2518,7 +2725,7 @@
       }
     }
 
-    async function changePassword() {
+    async function changeModeratorPassword() {
       const currentPassword = document.getElementById('current-password').value;
       const newPassword = document.getElementById('new-password-change').value;
       const confirmPassword = document.getElementById('confirm-password').value;
@@ -2843,7 +3050,8 @@
           if (r.type === 'immunity') {
             details = `Предмет: <strong>${r.subject || 'Не указан'}</strong>`;
           } else if (r.type === 'bell') {
-            details = r.media_url ? `<a href="${r.media_url}" target="_blank" style="color: #667eea;">🎵 ${r.subject || 'Песня'}</a>` : '🎵 Песня на перемене';
+            const songInfo = r.song_name ? `🎵 ${r.song_name}` : '🎵 Песня на перемене';
+            details = r.media_url ? `<a href="${r.media_url}" target="_blank" style="color: #667eea;">${songInfo}</a>` : songInfo;
           }
           return `
             <tr>
@@ -2873,7 +3081,8 @@
           if (r.type === 'immunity') {
             details = `Предмет: ${r.subject || 'Не указан'}`;
           } else if (r.type === 'bell') {
-            details = r.media_url ? `<a href="${r.media_url}" target="_blank" style="color: #667eea;">🎵 ${r.subject || 'Песня'}</a>` : '🎵 Песня на перемене';
+            const songInfo = r.song_name ? `🎵 ${r.song_name}` : '🎵 Песня на перемене';
+            details = r.media_url ? `<a href="${r.media_url}" target="_blank" style="color: #667eea;">${songInfo}</a>` : songInfo;
           }
           return `
             <tr>
@@ -2923,7 +3132,8 @@
         const res = await fetch('/api/moderator/users', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        const users = await res.json();
+        const data = await res.json();
+        const users = data.users || data; // Support both paginated and array response
         
         const tbody = document.querySelector('#all-users-table tbody');
         tbody.innerHTML = users.map(u => `
@@ -2984,10 +3194,6 @@
       return roles[role] || role;
     }
 
-    async function loadAllUsersForSelect() {
-      // Deprecated - using search instead
-    }
-
     async function searchUsersForMod() {
       const query = document.getElementById('mod-user-search').value.trim();
       const resultsDiv = document.getElementById('mod-user-results');
@@ -3001,7 +3207,8 @@
         const res = await fetch('/api/moderator/users', {
           headers: { 'Authorization': `Bearer ${token}` }
         });
-        const users = await res.json();
+        const data = await res.json();
+        const users = data.users || data;
         
         // Filter by ID or name
         const filtered = users.filter(u => 

@@ -116,6 +116,10 @@ async function initDatabase() {
     if (!hasTeacherId) {
       db.run('ALTER TABLE requests ADD COLUMN teacher_id INTEGER REFERENCES users(id)');
     }
+    const hasSongName = reqColumns[0]?.values?.some(col => col[1] === 'song_name');
+    if (!hasSongName) {
+      db.run('ALTER TABLE requests ADD COLUMN song_name TEXT');
+    }
   } catch (e) {
     // Column already exists
   }
@@ -200,6 +204,24 @@ async function initDatabase() {
     if (!colNames.includes('reward_value')) db.run('ALTER TABLE progress_levels ADD COLUMN reward_value TEXT');
   } catch (e) {}
   
+  // Add claimed_levels column to user_progress
+  try {
+    const progressColumns = db.exec("PRAGMA table_info(user_progress)");
+    const progressColNames = progressColumns[0]?.values?.map(col => col[1]) || [];
+    if (!progressColNames.includes('claimed_levels')) {
+      db.run('ALTER TABLE user_progress ADD COLUMN claimed_levels TEXT DEFAULT "[]"');
+    }
+  } catch (e) {}
+  
+  // Add profile_effect column to users
+  try {
+    const userColumns = db.exec("PRAGMA table_info(users)");
+    const userColNames = userColumns[0]?.values?.map(col => col[1]) || [];
+    if (!userColNames.includes('profile_effect')) {
+      db.run('ALTER TABLE users ADD COLUMN profile_effect TEXT');
+    }
+  } catch (e) {}
+  
   db.run(`
     CREATE TABLE IF NOT EXISTS user_progress (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -278,38 +300,121 @@ async function initDatabase() {
           reward = '🏆 Титул: Легенда Прогресса';
           rewardType = 'title';
           rewardValue = 'Легенда Прогресса';
-        } else if (i === 50) {
+        } else if (i === 99) {
+          reward = '🎊 Конфетти эффект';
+          rewardType = 'effect';
+          rewardValue = 'confetti';
+        } else if (i === 98) {
+          reward = '❄️ Снежный эффект';
+          rewardType = 'effect';
+          rewardValue = 'snow';
+        } else if (i === 97) {
+          reward = '🔥 Огненный эффект';
+          rewardType = 'effect';
+          rewardValue = 'fireflies';
+        } else if (i === 96) {
+          reward = '💕 Сердечки эффект';
+          rewardType = 'effect';
+          rewardValue = 'hearts';
+        } else if (i === 95) {
+          reward = '🎵 Музыкальный эффект';
+          rewardType = 'effect';
+          rewardValue = 'music';
+        } else if (i === 90) {
           reward = '👑 Королевская рамка';
           rewardType = 'border';
           rewardValue = 'royal';
-        } else if (i === 25) {
-          reward = '🌈 Радужная рамка';
-          rewardType = 'border';
-          rewardValue = 'rainbow';
-        } else if (i === 75) {
+        } else if (i === 85) {
+          reward = '🏆 Титул: Мастер';
+          rewardType = 'title';
+          rewardValue = 'Мастер';
+        } else if (i === 80) {
           reward = '🌌 Галактический фон';
           rewardType = 'background';
           rewardValue = 'galaxy';
-        } else if (i % 10 === 0) {
-          reward = `${i * 10} баллов`;
-          rewardType = 'points';
-          rewardValue = i * 10;
+        } else if (i === 75) {
+          reward = '🌈 Радужная рамка';
+          rewardType = 'border';
+          rewardValue = 'rainbow';
+        } else if (i === 70) {
+          reward = '🏆 Титул: Эксперт';
+          rewardType = 'title';
+          rewardValue = 'Эксперт';
+        } else if (i === 65) {
+          reward = '💎 Осколочная рамка';
+          rewardType = 'border';
+          rewardValue = 'shattered';
+        } else if (i === 60) {
+          reward = '🌃 Ночной город фон';
+          rewardType = 'background';
+          rewardValue = 'nightcity';
+        } else if (i === 55) {
+          reward = '🏆 Титул: Ветеран';
+          rewardType = 'title';
+          rewardValue = 'Ветеран';
+        } else if (i === 50) {
+          reward = '✨ Золотая рамка';
+          rewardType = 'border';
+          rewardValue = 'gold';
+        } else if (i === 45) {
+          reward = '🌸 Сакурный фон';
+          rewardType = 'background';
+          rewardValue = 'sakura';
+        } else if (i === 40) {
+          reward = '🏆 Титул: Профи';
+          rewardType = 'title';
+          rewardValue = 'Профи';
+        } else if (i === 35) {
+          reward = '⚡ Молниевая рамка';
+          rewardType = 'border';
+          rewardValue = 'lightning';
+        } else if (i === 30) {
+          reward = '🌊 Океанский фон';
+          rewardType = 'background';
+          rewardValue = 'ocean';
+        } else if (i === 25) {
+          reward = '🏆 Титул: Опытный';
+          rewardType = 'title';
+          rewardValue = 'Опытный';
+        } else if (i === 20) {
+          reward = '🔥 Огненная рамка';
+          rewardType = 'border';
+          rewardValue = 'fire';
+        } else if (i === 15) {
+          reward = '🌅 Закатный фон';
+          rewardType = 'background';
+          rewardValue = 'sunset';
+        } else if (i === 10) {
+          reward = '🏆 Титул: Новичок';
+          rewardType = 'title';
+          rewardValue = 'Новичок';
+        } else if (i === 5) {
+          reward = '❄️ Ледяная рамка';
+          rewardType = 'border';
+          rewardValue = 'ice';
+        } else if (i % 7 === 0) {
+          // Каждые 7 уровней - титул
+          const titles = ['Ученик', 'Активист', 'Отличник', 'Знаток', 'Специалист', 'Магистр', 'Грандмастер', 'Чемпион', 'Герой', 'Легенда'];
+          const idx = Math.floor((i / 7)) % titles.length;
+          reward = `🏆 Титул: ${titles[idx]}`;
+          rewardType = 'title';
+          rewardValue = titles[idx];
         } else if (i % 5 === 0) {
-          const rewards = [
-            ['💎 Осколочная рамка', 'border', 'shattered'],
-            ['⚡ Молниевая рамка', 'border', 'lightning'],
-            ['🌸 Цветочная рамка', 'border', 'flowers'],
-            ['⭐ Звездная рамка', 'border', 'stars'],
-            ['🎮 Пиксельная рамка', 'border', 'pixel']
-          ];
-          const r = rewards[(i / 5) % rewards.length];
-          reward = r[0];
-          rewardType = r[1];
-          rewardValue = r[2];
-        } else {
-          reward = `${i * 5} XP бонус`;
-          rewardType = 'xp';
-          rewardValue = i * 5;
+          // Каждые 5 уровней - рамка
+          const borders = ['neon', 'stars', 'flowers', 'pixel', 'bubbles', 'ice', 'fire'];
+          const borderNames = ['Неоновая', 'Звёздная', 'Цветочная', 'Пиксельная', 'Пузырьковая', 'Ледяная', 'Огненная'];
+          const idx = Math.floor((i / 5)) % borders.length;
+          reward = `🖼️ ${borderNames[idx]} рамка`;
+          rewardType = 'border';
+          rewardValue = borders[idx];
+        } else if (i % 3 === 0) {
+          // Каждые 3 уровня - цвет профиля
+          const colors = ['#e74c3c', '#27ae60', '#f39c12', '#e91e63', '#3498db', '#9b59b6', '#1abc9c', '#f1c40f', '#95a5a6', '#2c3e50', '#ffd700'];
+          const colorNames = ['Красный', 'Зелёный', 'Оранжевый', 'Розовый', 'Синий', 'Фиолетовый', 'Бирюзовый', 'Жёлтый', 'Серый', 'Чёрный', 'Золотой'];
+          const idx = Math.floor((i / 3)) % colors.length;
+          reward = `🎨 ${colorNames[idx]} цвет`;
+          rewardType = 'color';
+          rewardValue = colors[idx];
         }
         
         db.run('INSERT INTO progress_levels (level, required_xp, reward, reward_type, reward_value) VALUES (?, ?, ?, ?, ?)', 
@@ -364,12 +469,7 @@ async function initDatabase() {
         ['Абстрактный фон', 'background', 'abstract', 150, 'Абстрактные фигуры', '🎨'],
         ['Матричный фон', 'background', 'matrix', 200, 'Цифровой дождь', '💻'],
         
-        // ===== ЭФФЕКТЫ (ИВЕНТОВЫЕ) =====
-        ['Снежный эффект', 'effect', 'snow', 500, 'Падающие снежинки', '❄️'],
-        ['Огненный эффект', 'effect', 'fireflies', 500, 'Летающие огоньки', '🔥'],
-        ['Конфетти эффект', 'effect', 'confetti', 600, 'Праздничное конфетти', '🎊'],
-        ['Сердечки эффект', 'effect', 'hearts', 450, 'Летящие сердечки', '💕'],
-        ['Музыкальный эффект', 'effect', 'music', 400, 'Музыкальные ноты', '🎵']
+        // ===== ЭФФЕКТЫ ПЕРЕМЕЩЕНЫ В ПРОГРЕСС ПАСС =====
       ];
       defaultItems.forEach(item => {
         db.run('INSERT INTO shop_items (name, type, value, price, description, icon) VALUES (?, ?, ?, ?, ?, ?)', item);
@@ -462,7 +562,7 @@ function initAdmin() {
   if (result.length === 0 || result[0].values.length === 0) {
     const hashedPassword = bcrypt.hashSync('Ivan2404!', 10);
     db.run('INSERT INTO users (username, password, role, balance, class, subject) VALUES (?, ?, ?, ?, ?, ?)',
-      ['Ванчело', hashedPassword, 'owner', 999999, 'Админ', null]
+      ['Ванчело', hashedPassword, 'owner', 1000000, 'Админ', null]
     );
     saveDatabase();
     console.log('Admin account created: Ванчело');
@@ -754,20 +854,6 @@ app.get('/api/users/search', auth, (req, res) => {
   res.json(users);
 });
 
-// Get any user profile
-app.get('/api/user/:id', auth, (req, res) => {
-  const user = dbGet(`
-    SELECT id, username, role, balance, class, title, profile_color, subject, teacher_classes, xp, level, created_at
-    FROM users WHERE id = ?
-  `, [req.params.id]);
-  
-  if (!user) {
-    return res.status(404).json({ error: 'Пользователь не найден' });
-  }
-  
-  res.json(user);
-});
-
 // Get teacher's subject requests
 
 
@@ -867,8 +953,8 @@ app.post('/api/student/bell', auth, checkRole('student'), (req, res) => {
   dbRun('UPDATE users SET balance = balance - ? WHERE id = ?', [cost, req.user.id]);
   
   // Create request for moderators (subject stores song name)
-  const result = dbRun('INSERT INTO requests (student_id, type, cost, media_url, subject) VALUES (?, ?, ?, ?, ?)',
-    [req.user.id, 'bell', cost, mediaUrl || '', songName || 'Песня']
+  const result = dbRun('INSERT INTO requests (student_id, type, cost, media_url, song_name, subject) VALUES (?, ?, ?, ?, ?, ?)',
+    [req.user.id, 'bell', cost, mediaUrl || '', songName || '', songName || 'Песня']
   );
   
   res.json({ 
@@ -889,7 +975,7 @@ app.get('/api/student/balance', auth, checkRole('student'), (req, res) => {
   `, [req.user.id]);
   
   const requests = dbAll(`
-    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.processed_by, r.created_at, r.processed_at, u.username as processed_by_name 
+    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.song_name, r.media_type, r.processed_by, r.created_at, r.processed_at, u.username as processed_by_name 
     FROM requests r 
     LEFT JOIN users u ON r.processed_by = u.id
     WHERE r.student_id = ?
@@ -915,7 +1001,7 @@ app.get('/api/teacher/my-requests', auth, checkRole('teacher'), (req, res) => {
   
   // Get requests for teacher's subject AND teacher's classes
   const requests = dbAll(`
-    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.created_at, 
+    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.song_name, r.media_type, r.created_at, 
            u.username as student_name, u.class as student_class
     FROM requests r 
     JOIN users u ON r.student_id = u.id
@@ -934,7 +1020,7 @@ app.get('/api/teacher/my-requests', auth, checkRole('teacher'), (req, res) => {
 // Get all pending requests (moderators see requests without assigned teacher OR all if owner)
 app.get('/api/moderator/requests', auth, checkRole('moderator', 'owner'), (req, res) => {
   let query = `
-    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.media_type, r.teacher_id, r.processed_by, r.created_at, r.processed_at, u.username as student_name, u.class as student_class
+    SELECT r.id, r.student_id, r.type, r.status, r.cost, r.subject, r.media_url, r.song_name, r.media_type, r.teacher_id, r.processed_by, r.created_at, r.processed_at, u.username as student_name, u.class as student_class
     FROM requests r 
     JOIN users u ON r.student_id = u.id
     WHERE r.status = 'pending'
@@ -1058,7 +1144,7 @@ app.get('/api/moderator/users', auth, checkRole('moderator', 'owner'), (req, res
   
   // Build query based on filters
   let countQuery = "SELECT COUNT(*) as count FROM users WHERE 1=1";
-  let dataQuery = "SELECT id, username, role, balance, class, subject, created_at FROM users WHERE 1=1";
+  let dataQuery = "SELECT id, username, role, balance, class, subject, title, created_at FROM users WHERE 1=1";
   let params = [];
   
   if (roleFilter && ['student', 'teacher', 'moderator'].includes(roleFilter)) {
@@ -1337,7 +1423,7 @@ app.get('/api/leaderboard/monthly', auth, (req, res) => {
 // Get user profile by ID
 app.get('/api/user/:id', auth, (req, res) => {
   const user = dbGet(`
-    SELECT id, username, role, balance, class, subject, profile_color, title, created_at
+    SELECT id, username, role, balance, class, subject, profile_color, profile_border, profile_background, title, teacher_classes, xp, level, created_at
     FROM users 
     WHERE id = ?
   `, [req.params.id]);
@@ -1552,6 +1638,62 @@ app.post('/api/progress/task/:taskId', auth, checkRole('student'), (req, res) =>
     levelUp,
     reward: levelUp ? nextLevel.reward : null
   });
+});
+
+// Claim level reward
+app.post('/api/progress/claim-level/:level', auth, checkRole('student'), (req, res) => {
+  const level = parseInt(req.params.level);
+  
+  const progress = dbGet('SELECT * FROM user_progress WHERE user_id = ?', [req.user.id]);
+  if (!progress) {
+    return res.status(404).json({ error: 'Прогресс не найден' });
+  }
+  
+  // Check if user has passed this level
+  if (progress.level < level) {
+    return res.status(400).json({ error: 'Вы ещё не достигли этот уровень' });
+  }
+  
+  // Check if already claimed
+  const claimedLevels = JSON.parse(progress.claimed_levels || '[]');
+  if (claimedLevels.includes(level)) {
+    return res.status(400).json({ error: 'Награда уже получена' });
+  }
+  
+  // Get level data
+  const levelData = dbGet('SELECT * FROM progress_levels WHERE level = ?', [level]);
+  if (!levelData || !levelData.reward_type) {
+    return res.status(404).json({ error: 'Награда не найдена' });
+  }
+  
+  // Grant reward
+  let message = '';
+  
+  if (levelData.reward_type === 'points') {
+    dbRun('UPDATE users SET balance = balance + ? WHERE id = ?', [levelData.reward_value, req.user.id]);
+    message = `Получено ${levelData.reward_value} баллов!`;
+  } else if (levelData.reward_type === 'title') {
+    dbRun('UPDATE users SET title = ? WHERE id = ?', [levelData.reward_value, req.user.id]);
+    message = `Получен титул: ${levelData.reward_value}!`;
+  } else if (levelData.reward_type === 'border') {
+    dbRun('UPDATE users SET profile_border = ? WHERE id = ?', [levelData.reward_value, req.user.id]);
+    message = `Получена рамка: ${levelData.reward}!`;
+  } else if (levelData.reward_type === 'background') {
+    dbRun('UPDATE users SET profile_background = ? WHERE id = ?', [levelData.reward_value, req.user.id]);
+    message = `Получен фон: ${levelData.reward}!`;
+  } else if (levelData.reward_type === 'effect') {
+    dbRun('UPDATE users SET profile_effect = ? WHERE id = ?', [levelData.reward_value, req.user.id]);
+    message = `Получен эффект: ${levelData.reward}!`;
+  } else if (levelData.reward_type === 'color') {
+    dbRun('UPDATE users SET profile_color = ? WHERE id = ?', [levelData.reward_value, req.user.id]);
+    message = `Получен цвет профиля: ${levelData.reward}!`;
+  }
+  
+  // Mark as claimed
+  claimedLevels.push(level);
+  dbRun('UPDATE user_progress SET claimed_levels = ? WHERE user_id = ?', [JSON.stringify(claimedLevels), req.user.id]);
+  
+  res.json({ success: true, message });
 });
 
 // Try to complete a task (checks if conditions are met)
